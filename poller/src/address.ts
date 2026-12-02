@@ -116,6 +116,7 @@ export async function resolveTarget(
   port: number,
   policy: TargetPolicy,
   resolver: Resolver = systemResolver,
+  preferIp?: string | null,
 ): Promise<string> {
   assertPolicy(policy);
   const host = normalizeHost(hostInput);
@@ -134,7 +135,8 @@ export async function resolveTarget(
   for (const a of addrs) {
     if (!isPublicIPv4(a)) throw new TargetError('private_address');
   }
-  const ip = addrs[0];
+  // Przy kilku adresach (round-robin) trzymamy się zweryfikowanego, żeby wpis nie „skakał”.
+  const ip = preferIp && addrs.includes(preferIp) ? preferIp : addrs[0];
   checkPort(port, ip, policy);
   return ip;
 }

@@ -21,6 +21,9 @@ export interface CheckDeps {
   resolver?: Resolver;
   fetch?: typeof fetchStatusRaw;
   deadlineMs?: number;
+  preferIp?: string | null;
+  // Wywoływane po rozwiązaniu adresu, przed połączeniem; false = pomiń (limit na adres IP).
+  gate?: (ip: string) => boolean;
 }
 
 function errorCode(e: unknown): string {
@@ -36,7 +39,8 @@ export async function checkServer(host: string, port: number, policy: TargetPoli
     timer = setTimeout(() => reject(Object.assign(new Error('deadline'), { code: 'deadline' })), deps.deadlineMs ?? CHECK_DEADLINE_MS);
   });
   const work = (async () => {
-    ip = await resolveTarget(host, port, policy, deps.resolver ?? systemResolver);
+    ip = await resolveTarget(host, port, policy, deps.resolver ?? systemResolver, deps.preferIp);
+    if (deps.gate && !deps.gate(ip)) throw Object.assign(new Error('ip_gated'), { code: 'ip_gated' });
     const raw = await fetchFn(ip, port, deps.fetchOpts ?? DEFAULT_FETCH);
     return parseStatus(raw);
   })();

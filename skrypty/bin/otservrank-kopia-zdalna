@@ -1,0 +1,32 @@
+#!/bin/bash
+# Kopia poza serwerem: najnowszy zrzut dzienny bazy do osobnego bucketu Backblaze B2
+# (restic, szyfrowanie po stronie serwera, hasło repozytorium tylko u właściciela i tutaj).
+# Konfiguracja: /etc/otservrank/kopia-zdalna.env (root:root 600), wzór w docs/KOPIA-ZDALNA.md.
+# Użycie: otservrank-kopia-zdalna [--init]
+set -euo pipefail
+ENV=/etc/otservrank/kopia-zdalna.env
+[ -f "$ENV" ] || { echo "Brak $ENV, kopia zdalna nieskonfigurowana." >&2; exit 1; }
+[ "$(stat -c '%U %a' "$ENV")" = "root 600" ] || { echo "$ENV musi mieć właściciela root i prawa 600" >&2; exit 1; }
+set -a
+# shellcheck disable=SC1090
+. "$ENV"
+set +a
+: "${RESTIC_REPOSITORY:?}" "${RESTIC_PASSWORD:?}" "${AWS_ACCESS_KEY_ID:?}" "${AWS_SECRET_ACCESS_KEY:?}"
+export RESTIC_CACHE_DIR=/var/cache/otservrank-restic
+export GOMAXPROCS=1
+
+if [ "${1:-}" = "--init" ]; then
+  restic snapshots >/dev/null 2>&1 || restic init
+  exit 0
+fi
+
+ostatnia=$(ls -1t /srv/otservrank/kopie/dzienna/otservrank-*.dump 2>/dev/null | head -1 || true)
+[ -n "$ostatnia" ] || { echo "Brak kopii dziennej do wysłania" >&2; exit 1; }
+# Wysyłamy tylko zrzut, który przeszedł kontrolę sumy.
+( cd "$(dirname "$ostatnia")" && sha256sum -c --quiet "$(basename "$ostatnia").sha256" )
+
+restic backup --no-scan --tag otservrank --host otservrank "$ostatnia"
+restic forget --tag otservrank --host otservrank --keep-daily 14 --keep-weekly 8 --keep-monthly 6 --prune
+# Co tydzień sprawdzenie spójności 5% danych w buckecie.
+[ "$(date +%u)" = 1 ] && restic check --read-data-subset=5%
+echo "Kopia zdalna OK: $(basename "$ostatnia")"

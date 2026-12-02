@@ -29,10 +29,29 @@ Przy każdym etapie osobny agent przeglądu bezpieczeństwa.
 
 ## Do zrobienia z przeglądu bezpieczeństwa (etap 1)
 
-- Wpisy oczekujące (pending) odpytywać tylko na żądanie (przycisk „Sprawdź”, ok. 5 prób, limit wpisów oczekujących na konto), nie co 5 minut. Inaczej lista może posłużyć do sondowania cudzych adresów.
-- Zapora dla podsieci pollera (DOCKER-USER): blokada RFC1918, 169.254/16 i adresów hosta poza tcp/7171. Wymaga zgody, bo dotyka wspólnej zapory hosta.
+- ~~Wpisy oczekujące odpytywać tylko na żądanie~~ (etap 2: tabela verify_requests, 5 prób w ciągu godziny, jeden adres IP raz na minutę). Limit wpisów oczekujących na konto zostaje do etapu 4.
+- ~~Zapora dla podsieci pollera~~ (etap 2: tabela mangle, własne łańcuchy OTSR-*, bez ruszania DOCKER-USER/ufw).
 - Authenticated Origin Pulls w Cloudflare (po wydaniu certyfikatu), żeby tylko nasza strefa Cloudflare mogła łączyć się z nginx.
 - Osobny adres wychodzący dla pollera (dodatkowy IP OVH albo mały VPS): usuwa ryzyko skarg abuse na IP gry.
 - Content-Security-Policy razem ze stroną (etap 3).
 
 - **Próg przeprowadzki na osobny VPS:** pierwszy atak, alarm pamięci, ponad ok. 500 serwerów albo pierwsza skarga abuse.
+
+## Stan etapu 2 (2026-12-02)
+
+Działa: kontener `otservrank-poller-1` (128 MB, sieci `db` i `wyjscie` 172.30.11.0/24), zapora
+`otservrank-zapora.service` (zamknięta przy błędzie, sprawdzana co 5 min przez kontrolę),
+migracje 002 i 003, Runaria jako pierwszy zweryfikowany wpis. Sieć bazy bez adresu hosta.
+Kopia zdalna B2 gotowa w `skrypty/06-kopia-zdalna.sh`, czeka na bucket (docs/KOPIA-ZDALNA.md).
+
+## Do zrobienia z przeglądu bezpieczeństwa (etap 2), dla etapów 3–4
+
+- Użytkownikowi pokazywać tylko „brak poprawnej odpowiedzi statusu”, nigdy surowego kodu błędu
+  (refused/timeout/not_xml), żeby weryfikacja nie służyła za skaner portów.
+- Limity na konto: liczba wpisów, prośby o weryfikację na godzinę; limit wpisów na adres IP i nazwę hosta.
+- Wpisy oczekujące wygasają (np. po 7 dniach) albo unikalność (host, port) tylko dla zweryfikowanych,
+  żeby nikt nie zajął cudzej nazwy hosta zawczasu.
+- Flaga, gdy `reportedIp` z odpowiedzi różni się od adresu, z którym się łączymy, albo nazwa kopiuje
+  zweryfikowany serwer (podszywanie przez pośrednika TCP).
+- Pola z odpowiedzi serwerów (`reported_name`, `software`, `motd` itd.) są już po dekodowaniu encji:
+  strona musi je zawsze escapować.

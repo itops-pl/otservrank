@@ -5,7 +5,7 @@
 # Sekrety poza repo: /etc/otservrank/*.env (root:root 600).
 #
 # Budżet pamięci (twardy): db 192 MB + poller 128 MB + app 256 MB = 576 MB.
-# Ten etap uruchamia tylko bazę; poller i app dochodzą w kolejnych etapach.
+# Etap 2: baza + poller; app dochodzi w kolejnym etapie.
 
 name: otservrank
 
@@ -68,7 +68,49 @@ services:
       timeout: 5s
       retries: 3
 
+  poller:
+    <<: *hardening
+    build: ./poller
+    image: otservrank-poller:local
+    user: node
+    env_file: /etc/otservrank/poller.env
+    environment:
+      HEARTBEAT_FILE: /tmp/heartbeat
+    tmpfs:
+      - /tmp:size=1m,uid=1000,gid=1000
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.25
+    pids_limit: 64
+    ulimits:
+      nofile: { soft: 1024, hard: 1024 }
+    # db: tylko baza; wyjscie: internet, filtrowany przez skrypty/bin/otservrank-zapora.
+    networks: [db, wyjscie]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      # Ostatni udany cykl nie starszy niż 5 min (cykl przy wielu wolnych serwerach trwa do ~2 min).
+      test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(stat -c %Y /tmp/heartbeat) )) -lt 300"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
 networks:
   # Sieć tylko wewnętrzna: baza nie ma wyjścia do internetu ani do sieci runaria_*.
   db:
     internal: true
+    driver_opts:
+      # Stała nazwa mostu (zapora blokuje z niego ruch do hosta) i bez adresu hosta w tej sieci.
+      com.docker.network.bridge.name: otsr-db
+      com.docker.network.bridge.inhibit_ipv4: "true"
+      com.docker.network.bridge.enable_icc: "true"
+  # Wyjście pollera do internetu. Stała podsieć, bo na niej opiera się zapora
+  # (sieci prywatne, sieci Runarii i usługi hosta zablokowane).
+  wyjscie:
+    driver_opts:
+      com.docker.network.bridge.name: otsr-wyjscie
+      com.docker.network.bridge.enable_icc: "false"
+    ipam:
+      config:
+        - subnet: 172.30.11.0/24

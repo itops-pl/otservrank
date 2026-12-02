@@ -1,0 +1,121 @@
+#!/bin/bash
+# Zapora dla sieci wyjściowej pollera (172.30.11.0/24) i sieci bazy (most otsr-db).
+# Druga linia obrony obok
+# walidacji adresów w kodzie: nawet przy błędzie w pollerze kontener nie dosięgnie
+# sieci prywatnych, sieci Runarii ani usług tego hosta (SSH, nginx, baza).
+#
+# Reguły siedzą w tabeli mangle, we własnych łańcuchach OTSR-*: nie ruszamy łańcuchów
+# filter/DOCKER-USER, którymi zarządzają Docker, ufw i konfiguracja Runarii.
+#
+# Dozwolone z sieci pollera:
+#   - odpowiedzi na już nawiązane połączenia,
+#   - port statusu 7171 na publicznym adresie tego hosta (Runaria na liście),
+#   - DNS do serwerów nazw hosta,
+#   - TCP do publicznych adresów na portach >= 1024 (z limitem nowych połączeń).
+# Wszystko inne odrzucane. Z sieci bazy do hosta: nic (host nie ma tam czego szukać).
+#
+# Zasada „zamknięte przy błędzie”: najpierw stała blokada całej podsieci (bez zależności
+# od DNS czy trasy), dopiero po zbudowaniu pełnych reguł zdejmowana. Jeśli skrypt padnie
+# w połowie (np. przy starcie systemu), poller zostaje bez wyjścia, a nie bez zapory.
+#
+# Użycie: otservrank-zapora [--sprawdz]   (--sprawdz: kod 0, gdy reguły są na miejscu)
+set -euo pipefail
+PODSIEC=172.30.11.0/24
+MOST_DB=otsr-db
+FWD=OTSR-POLLER-FWD
+IN=OTSR-POLLER-IN
+STOP=OTSR-POLLER-STOP
+DBIN=OTSR-DB-IN
+
+jest_skok() { iptables -w -t mangle -C "$1" -s "$PODSIEC" -j "$2" 2>/dev/null; }
+# Pierwsza reguła łańcucha (po linii -P z polityką).
+pierwsza() { iptables -w -t mangle -S "$1" | sed -n 2p; }
+
+if [ "${1:-}" = "--sprawdz" ]; then
+  [ "$(pierwsza FORWARD)" = "-A FORWARD -s $PODSIEC -j $FWD" ] || exit 1
+  [ "$(pierwsza INPUT)" = "-A INPUT -i $MOST_DB -j $DBIN" ] || exit 1
+  [ "$(iptables -w -t mangle -S INPUT | sed -n 3p)" = "-A INPUT -s $PODSIEC -j $IN" ] || exit 1
+  [ "$(iptables -w -t mangle -S "$FWD" | tail -1)" = "-A $FWD -j DROP" ] || exit 1
+  [ "$(iptables -w -t mangle -S "$IN" | tail -1)" = "-A $IN -j DROP" ] || exit 1
+  [ "$(iptables -w -t mangle -S "$DBIN" | tail -1)" = "-A $DBIN -j DROP" ] || exit 1
+  exit 0
+fi
+
+# 0. Blokady stałe: najpierw, zanim cokolwiek może się nie udać. Łańcuch tworzymy tylko,
+# gdy go nie ma albo jest niepełny (bez chwilowego opróżnienia działającego łańcucha).
+blokada() {
+  [ "$(iptables -w -t mangle -S "$1" 2>/dev/null | tail -1)" = "-A $1 -j DROP" ] && return 0
+  iptables -w -t mangle -N "$1" 2>/dev/null || true
+  iptables -w -t mangle -I "$1" 1 -j DROP
+  iptables -w -t mangle -I "$1" 1 -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+  while [ "$(iptables -w -t mangle -S "$1" | wc -l)" -gt 3 ]; do iptables -w -t mangle -D "$1" 3; done
+}
+blokada "$STOP"
+blokada "$DBIN"
+for ch in FORWARD INPUT; do
+  jest_skok "$ch" "$STOP" || iptables -w -t mangle -I "$ch" 1 -s "$PODSIEC" -j "$STOP"
+done
+
+# Publiczne IPv4 hosta (na interfejsie z trasą domyślną) i serwery nazw.
+DEV=$(ip -4 route show default | awk '{for (i=1;i<NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+mapfile -t WLASNE < <(ip -4 -o addr show dev "$DEV" scope global | awk '{split($4,a,"/"); print a[1]}')
+mapfile -t DNS < <(awk '$1=="nameserver" && $2 ~ /^[0-9.]+$/ {print $2}' /run/systemd/resolve/resolv.conf 2>/dev/null)
+[ "${#WLASNE[@]}" -gt 0 ] || { echo "Nie znam publicznego adresu hosta" >&2; exit 1; }
+[ "${#DNS[@]}" -gt 0 ] || { echo "Nie znam serwerów nazw hosta" >&2; exit 1; }
+
+PRYWATNE=(0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12
+  192.0.0.0/24 192.0.2.0/24 192.88.99.0/24 192.168.0.0/16 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24
+  224.0.0.0/4 240.0.0.0/4)
+
+# Budujemy reguły w łańcuchach tymczasowych i podmieniamy skoki, więc nie ma chwili bez ochrony.
+NOWY_F="$FWD-N"; NOWY_I="$IN-N"
+for c in "$NOWY_F" "$NOWY_I"; do
+  iptables -w -t mangle -N "$c" 2>/dev/null || iptables -w -t mangle -F "$c"
+done
+
+f() { iptables -w -t mangle -A "$NOWY_F" "$@"; }
+f -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+f -m conntrack --ctstate INVALID -j DROP
+for ip in "${WLASNE[@]}"; do
+  # Docker przekierowuje port gry na kontener Runarii, więc sprawdzamy adres PRZED przekierowaniem.
+  f -p tcp -m conntrack --ctorigdst "$ip" --ctorigdstport 7171 -j RETURN
+  f -m conntrack --ctorigdst "$ip" -j DROP
+done
+for ns in "${DNS[@]}"; do
+  f -d "$ns" -p udp --dport 53 -j RETURN
+  f -d "$ns" -p tcp --dport 53 -j RETURN
+done
+for net in "${PRYWATNE[@]}"; do f -d "$net" -j DROP; done
+f -p tcp --dport 1:1023 -j DROP
+f -p tcp --syn -m hashlimit --hashlimit-above 20/sec --hashlimit-burst 40 \
+  --hashlimit-mode srcip --hashlimit-name otsr_poller -j DROP
+f -p tcp -j RETURN
+f -j DROP
+
+i() { iptables -w -t mangle -A "$NOWY_I" "$@"; }
+i -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+for ip in "${WLASNE[@]}"; do i -d "$ip" -p tcp --dport 7171 -j RETURN; done
+i -j DROP
+
+# Podmiana: nowe skoki na początek, stare skoki i łańcuchy precz, nowe pod starą nazwą.
+for para in "FORWARD $NOWY_F" "INPUT $NOWY_I"; do
+  set -- $para
+  iptables -w -t mangle -I "$1" 1 -s "$PODSIEC" -j "$2"
+done
+for para in "FORWARD $FWD" "INPUT $IN"; do
+  set -- $para
+  while iptables -w -t mangle -D "$1" -s "$PODSIEC" -j "$2" 2>/dev/null; do :; done
+  iptables -w -t mangle -F "$2" 2>/dev/null && iptables -w -t mangle -X "$2"
+done
+iptables -w -t mangle -E "$NOWY_F" "$FWD"
+iptables -w -t mangle -E "$NOWY_I" "$IN"
+
+# Skok do blokady sieci bazy na samą górę INPUT (przed regułami pollera).
+while iptables -w -t mangle -D INPUT -i "$MOST_DB" -j "$DBIN" 2>/dev/null; do :; done
+iptables -w -t mangle -I INPUT 1 -i "$MOST_DB" -j "$DBIN"
+
+# Pełne reguły stoją: zdejmujemy blokadę stałą.
+for ch in FORWARD INPUT; do
+  while iptables -w -t mangle -D "$ch" -s "$PODSIEC" -j "$STOP" 2>/dev/null; do :; done
+done
+echo "Zapora pollera: ${#WLASNE[@]} adres(y) hosta, ${#DNS[@]} serwer(y) DNS, podsieć $PODSIEC."

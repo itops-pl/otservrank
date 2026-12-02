@@ -89,3 +89,23 @@ test('checkServer: zawieszony DNS kończy się limitem całości', async () => {
   assert.equal(res.error, 'deadline');
   assert.ok(Date.now() - t0 < 1000);
 });
+
+test('resolveTarget: przy kilku adresach trzyma się zweryfikowanego, inaczej pierwszy', async () => {
+  const rr = async () => ['8.8.8.8', '9.9.9.9'];
+  assert.equal(await resolveTarget('rr.example.com', 7171, POL, rr, '9.9.9.9'), '9.9.9.9');
+  assert.equal(await resolveTarget('rr.example.com', 7171, POL, rr, '1.1.1.1'), '8.8.8.8');
+  assert.equal(await resolveTarget('rr.example.com', 7171, POL, rr, null), '8.8.8.8');
+});
+
+test('checkServer: bramka po rozwiązaniu adresu, przed połączeniem', async () => {
+  let called = 0;
+  const fetch = async () => { called++; return Buffer.from('<tsqp><serverinfo servername="x"/><players online="1"/></tsqp>'); };
+  const seen: string[] = [];
+  const res = await checkServer('g.example.com', 7171, POL, {
+    resolver: async () => ['8.8.8.8'], fetch, gate: (ip) => { seen.push(ip); return false; },
+  });
+  assert.equal(res.error, 'ip_gated');
+  assert.equal(res.ip, '8.8.8.8');
+  assert.deepEqual(seen, ['8.8.8.8']);
+  assert.equal(called, 0);
+});

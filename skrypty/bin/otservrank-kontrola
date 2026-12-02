@@ -46,6 +46,17 @@ for k in $LISTA; do
   [ "${uzycie:-0}" -ge 90 ] && PROBLEMY+=("$k używa ${uzycie}% swojego limitu pamięci")
 done
 
+# 2b. Zapora pollera: bez niej poller nie może działać (zatrzymujemy go, odporne na
+# wyczyszczenie reguł przez inne narzędzia).
+if grep -qx otservrank-poller-1 <<<"$LISTA" && ! /usr/local/sbin/otservrank-zapora --sprawdz; then
+  if /usr/local/sbin/otservrank-zapora >/dev/null 2>&1 && /usr/local/sbin/otservrank-zapora --sprawdz; then
+    PROBLEMY+=("zapora pollera zniknęła, przywrócona")
+  else
+    docker stop -t 10 otservrank-poller-1 >/dev/null 2>&1 || true
+    PROBLEMY+=("zapora pollera nie działa, poller zatrzymany")
+  fi
+fi
+
 # 3. Pamięć hosta i bezpiecznik
 dostepne=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
 if [ "$dostepne" -lt 250 ]; then
@@ -54,7 +65,7 @@ if [ "$dostepne" -lt 250 ]; then
   if [ "$licznik" -ge 2 ] && [ ! -f "$STAN/bezpiecznik" ]; then
     docker ps -q --filter label=com.docker.compose.project=otservrank | xargs -r docker stop -t 20 >/dev/null
     date -Is > "$STAN/bezpiecznik"
-    otservrank-powiadom "BEZPIECZNIK: wolne ${dostepne} MB RAM, kontenery listy zatrzymane, żeby chronić grę. Po opanowaniu sytuacji: sudo rm $STAN/bezpiecznik && sudo ~/otservrank/skrypty/02-baza.sh"
+    otservrank-powiadom "BEZPIECZNIK: wolne ${dostepne} MB RAM, kontenery listy zatrzymane, żeby chronić grę. Po opanowaniu sytuacji: sudo rm $STAN/bezpiecznik && sudo /home/ubuntu/otservrank/skrypty/otservrank.sh up -d"
   fi
   PROBLEMY+=("mało wolnej pamięci hosta (${dostepne} MB)")
 else
