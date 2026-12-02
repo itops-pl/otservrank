@@ -71,7 +71,13 @@ if [ ! -f "$CERT" ]; then
   znak=$(openssl rand -hex 16)
   echo "$znak" > "$ACME/.well-known/acme-challenge/test-$znak"
   for h in otservrank.com www.otservrank.com; do
-    got=$(curl -fsS --max-time 10 "http://$h/.well-known/acme-challenge/test-$znak" 2>/dev/null || true)
+    # Kilka prób: przeładowanie nginx kończy się asynchronicznie.
+    got=""
+    for _ in 1 2 3 4 5; do
+      got=$(curl -fsS --max-time 10 "http://$h/.well-known/acme-challenge/test-$znak" 2>/dev/null || true)
+      [ "$got" = "$znak" ] && break
+      sleep 2
+    done
     if [ "$got" != "$znak" ]; then
       rm -f "$ACME/.well-known/acme-challenge/test-$znak"
       echo "$h nie trafia do tego serwera (DNS albo Cloudflare). Certyfikatu nie zamawiam." >&2; exit 1

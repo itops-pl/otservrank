@@ -8,8 +8,8 @@ Globalna lista i ranking serwerów Open Tibia na otservrank.com. Projekt jest ca
 |---|---|
 | `poller/` moduł odpytywania (status OT, port 7171) | gotowy rdzeń + testy (26/26), bez pętli z bazą |
 | Baza PostgreSQL (`otservrank-db-1`) | działa, limit 192 MB, dane na osobnym wolumenie 4 GB |
-| Kopie i monitoring (`skrypty/03`) | skrypty gotowe, instalacja czeka na zgodę |
-| otservrank.com (`skrypty/04`) | strona „Wkrótce” i nginx gotowe, czekają na zmianę DNS |
+| Kopie i monitoring (`skrypty/03`) | działa: kopie co godzinę i codziennie, test odtworzenia, kontrola co 5 min |
+| otservrank.com (`skrypty/04`) | działa przez Cloudflare (SSL Full strict), strona „Wkrótce”, certyfikat LE do 2027-03-02 |
 | strona (SvelteKit), konta, głosy, płatności | kolejne etapy |
 
 Decyzje i plan opisuje [docs/PLAN.md](docs/PLAN.md).
