@@ -1,0 +1,50 @@
+#!/bin/bash
+# Kopia bazy OTServRank (pg_dump, format własny Postgresa) na osobny wolumen 2 GB
+# /srv/otservrank/kopie/<rodzaj> (nigdy na wspólny dysk z Runarią).
+# Przechowywanie: godzinowa 12 szt., dzienna 14 szt., reczna 5 szt.
+# Użycie: otservrank-kopia godzinowa|dzienna|reczna
+set -euo pipefail
+RODZAJ=${1:?podaj rodzaj kopii}
+case "$RODZAJ" in
+  godzinowa) ZOSTAW=12 ;;
+  dzienna) ZOSTAW=14 ;;
+  reczna) ZOSTAW=5 ;;
+  *) echo "Nieznany rodzaj: $RODZAJ" >&2; exit 2 ;;
+esac
+
+WOL=/srv/otservrank/kopie
+if [ -f /var/lib/otservrank-kontrola/bezpiecznik ]; then
+  echo "Bezpiecznik włączony (lista zatrzymana), kopię pomijam."; exit 0
+fi
+mountpoint -q "$WOL" || { echo "Wolumen kopii $WOL niezamontowany" >&2; exit 1; }
+
+KAT=$WOL/$RODZAJ
+install -d -m 700 -o root -g root "$KAT"
+
+# Miejsce: potrzeba co najmniej 2x rozmiar ostatniej kopii i 100 MB zapasu.
+ostatnia=$(ls -1t "$WOL"/*/otservrank-*.dump 2>/dev/null | head -1 || true)
+rozmiar=0
+[ -n "$ostatnia" ] && rozmiar=$(stat -c %s "$ostatnia")
+potrzeba=$(( rozmiar * 2 / 1048576 + 100 ))
+wolne=$(df --output=avail -BM "$WOL" | tail -1 | tr -dc '0-9')
+if [ "$wolne" -lt "$potrzeba" ]; then
+  echo "Za mało miejsca na wolumenie kopii: ${wolne} MB < ${potrzeba} MB" >&2; exit 1
+fi
+
+PLIK=$KAT/otservrank-$(date +%Y%m%d-%H%M%S).dump
+TMP=$PLIK.czesc
+trap 'rm -f "$TMP"' EXIT
+
+umask 077
+docker exec otservrank-db-1 nice -n 15 pg_dump -U otservrank -d otservrank -Fc -Z 6 > "$TMP"
+# Pusty albo uszkodzony plik nie może udawać kopii.
+[ -s "$TMP" ] || { echo "Pusta kopia" >&2; exit 1; }
+docker exec -i otservrank-db-1 pg_restore --list > /dev/null < "$TMP"
+mv "$TMP" "$PLIK"
+( cd "$KAT" && sha256sum "$(basename "$PLIK")" > "$PLIK.sha256" )
+echo "Kopia: $PLIK ($(du -h "$PLIK" | cut -f1))"
+
+# Przechowywanie: najnowsze ZOSTAW kopii.
+ls -1t "$KAT"/otservrank-*.dump 2>/dev/null | tail -n +$((ZOSTAW + 1)) | while read -r stary; do
+  rm -f -- "$stary" "$stary.sha256"
+done

@@ -11,8 +11,8 @@
 
 ## Etapy
 
-1. Fundament: repo, rdzeń odpytywania z testami, schemat bazy, compose z limitami, nginx (ten etap).
-2. Pętla odpytywania z bazą, łączenie pomiarów (godzinowe po 7 dniach, dzienne po 90), uruchomienie bazy i pollera, kopie zapasowe (osobny bucket B2), monitoring.
+1. Fundament: repo, rdzeń odpytywania z testami, schemat bazy, wolumeny z limitem, baza uruchomiona, kopie lokalne z testem odtworzenia, kontrola i bezpiecznik pamięci, nginx + strona „Wkrótce”.
+2. Pętla odpytywania z bazą, łączenie pomiarów (godzinowe po 7 dniach, dzienne po 90), zapora dla pollera, kopia poza serwerem (osobny bucket B2).
 3. Strona: lista, filtry, strona serwera, wykresy, SEO (hreflang, sitemap, schema.org), EN/PL.
 4. Konta, dodawanie serwera z kodem w MOTD, panel właściciela i admina.
 5. Głosy (Turnstile, limity, blokada serwerowni i VPN), wykrywanie fałszywych liczb, regulamin i polityka. Start testowy.
@@ -25,7 +25,7 @@ Przy każdym etapie osobny agent przeglądu bezpieczeństwa.
 - **Pamięć.** Limity listy razem: db 192 MB + poller 128 MB + app 256 MB = 576 MB. Przed uruchomieniem strony trzeba mieć co najmniej ok. 1,2 GB wolnego RAM.
 - **Wspólny adres IP.** Odpytywanie idzie z adresu gry. Właściciele listowanych serwerów to zobaczą, a przy dużej skali mogą przyjść skargi abuse do OVH na VPS z grą. Na start: tylko zweryfikowane serwery, raz na 5 min, najwyżej 20 naraz, strona `/bot` z wyjaśnieniem.
 - **Atak na stronę.** Ruch wchodzi tylko przez Cloudflare, a nginx zrywa połączenia spoza Cloudflare. Atak bezpośrednio na IP i tak uderza w grę, z listą czy bez niej.
-- **Dysk.** Baza leży na tym samym dysku co Runaria. Przed uruchomieniem pollera: retencja pomiarów i alarm zajętości dysku; najlepiej osobny wolumen z limitem rozmiaru (np. plik XFS z kwotą).
+- **Dysk.** Baza i kopie leżą na osobnych wolumenach XFS (4 GB i 2 GB), więc lista nie zapełni dysku gry. Kontrola ostrzega przy 80% zajętości i przy < 5 GB wolnego na dysku głównym.
 
 ## Do zrobienia z przeglądu bezpieczeństwa (etap 1)
 

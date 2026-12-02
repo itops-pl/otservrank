@@ -46,7 +46,12 @@ services:
       - -c
       - log_min_duration_statement=1000
     volumes:
-      - db-data:/var/lib/postgresql/data
+      # Osobny wolumen XFS 4 GB (skrypty/01-wolumen.sh). Bez zamontowanego wolumenu
+      # katalogu nie ma i baza nie wystartuje (zamiast pisać na wspólny dysk).
+      - type: bind
+        source: /srv/otservrank/dane/postgres
+        target: /var/lib/postgresql/data
+        bind: { create_host_path: false }
       - ./db/init:/docker-entrypoint-initdb.d:ro
     tmpfs:
       - /var/run/postgresql:size=1m,uid=70,gid=70,mode=0775
@@ -67,6 +72,3 @@ networks:
   # Sieć tylko wewnętrzna: baza nie ma wyjścia do internetu ani do sieci runaria_*.
   db:
     internal: true
-
-volumes:
-  db-data:

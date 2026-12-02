@@ -1,0 +1,21 @@
+#!/bin/bash
+# Wysyła powiadomienie: zawsze do dziennika systemu, a do Telegrama, gdy właściciel
+# uzupełni /etc/otservrank/powiadomienia.env (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID).
+# Token nie trafia do listy procesów (curl -K czyta adres ze standardowego wejścia).
+# Użycie: otservrank-powiadom "treść"
+set -uo pipefail
+TRESC="OTServRank: ${1:-(brak treści)}"
+logger -t otservrank -p user.warning -- "$TRESC"
+
+ENV=/etc/otservrank/powiadomienia.env
+[ -r "$ENV" ] || exit 0
+TELEGRAM_BOT_TOKEN=$(sed -n 's/^TELEGRAM_BOT_TOKEN=//p' "$ENV" | head -1)
+TELEGRAM_CHAT_ID=$(sed -n 's/^TELEGRAM_CHAT_ID=//p' "$ENV" | head -1)
+[ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ] || exit 0
+[[ "$TELEGRAM_BOT_TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] || { logger -t otservrank "Zły format tokenu Telegram"; exit 0; }
+
+printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$TELEGRAM_BOT_TOKEN" |
+  curl -sS -o /dev/null --max-time 15 --proto '=https' -K - \
+    --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" --data-urlencode "text=$TRESC" ||
+  logger -t otservrank "Nie udało się wysłać powiadomienia do Telegrama"
+exit 0

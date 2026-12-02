@@ -1,0 +1,85 @@
+#!/bin/bash
+# Kontrola stanu OTServRank co 5 minut. Powiadamia tylko przy ZMIANIE stanu
+# (problem pojawił się albo zniknął), więc nie zasypuje alarmami.
+# Bezpiecznik: gdy wolnej pamięci hosta jest krytycznie mało w dwóch kolejnych
+# kontrolach, zatrzymuje kontenery listy, żeby oddać pamięć grze (Runaria ma pierwszeństwo).
+set -uo pipefail
+STAN=/var/lib/otservrank-kontrola
+install -d -m 700 "$STAN"
+PROBLEMY=()
+
+# 1. Wolumen danych
+if ! mountpoint -q /srv/otservrank/dane; then
+  PROBLEMY+=("wolumen /srv/otservrank/dane niezamontowany")
+else
+  zajete=$(df --output=pcent /srv/otservrank/dane | tail -1 | tr -dc '0-9')
+  [ "$zajete" -ge 80 ] && PROBLEMY+=("wolumen danych zajęty w ${zajete}%")
+fi
+
+# 1b. Wolny dysk główny (wspólny z Runarią): ostrzeżenie poniżej 5 GB.
+wolne_root=$(df --output=avail -BG / | tail -1 | tr -dc '0-9')
+[ "$wolne_root" -lt 5 ] && PROBLEMY+=("mało miejsca na dysku głównym (${wolne_root} GB)")
+if ! mountpoint -q /srv/otservrank/kopie; then
+  PROBLEMY+=("wolumen /srv/otservrank/kopie niezamontowany")
+else
+  zajete_k=$(df --output=pcent /srv/otservrank/kopie | tail -1 | tr -dc '0-9')
+  [ "$zajete_k" -ge 80 ] && PROBLEMY+=("wolumen kopii zajęty w ${zajete_k}%")
+fi
+
+# 2. Kontenery listy: działa, zdrowy, bez zabicia z braku pamięci, bez pętli restartów
+if ! LISTA=$(docker ps -a --filter label=com.docker.compose.project=otservrank --format '{{.Names}}' 2>&1); then
+  PROBLEMY+=("docker nie odpowiada")
+  LISTA=""
+elif ! grep -qx otservrank-db-1 <<<"$LISTA" && [ ! -f "$STAN/bezpiecznik" ]; then
+  PROBLEMY+=("brak kontenera otservrank-db-1")
+fi
+for k in $LISTA; do
+  [[ "$k" == otservrank-test-* ]] && continue
+  read -r dziala zdrowie oom restarty < <(docker inspect -f '{{.State.Running}} {{if .State.Health}}{{.State.Health.Status}}{{else}}brak{{end}} {{.State.OOMKilled}} {{.RestartCount}}' "$k")
+  [ "$dziala" = "true" ] || { [ -f "$STAN/bezpiecznik" ] || PROBLEMY+=("$k nie działa"); continue; }
+  [ "$zdrowie" = "unhealthy" ] && PROBLEMY+=("$k niezdrowy")
+  [ "$oom" = "true" ] && PROBLEMY+=("$k zabity z braku pamięci")
+  poprzednio=$(cat "$STAN/restarty-$k" 2>/dev/null || echo "$restarty")
+  [ "$restarty" -gt "$poprzednio" ] && PROBLEMY+=("$k zrestartował się ($restarty)")
+  echo "$restarty" > "$STAN/restarty-$k"
+  uzycie=$(docker stats --no-stream --format '{{.MemPerc}}' "$k" | tr -d '%' | cut -d. -f1)
+  [ "${uzycie:-0}" -ge 90 ] && PROBLEMY+=("$k używa ${uzycie}% swojego limitu pamięci")
+done
+
+# 3. Pamięć hosta i bezpiecznik
+dostepne=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+if [ "$dostepne" -lt 250 ]; then
+  licznik=$(( $(cat "$STAN/mało-pamięci" 2>/dev/null || echo 0) + 1 ))
+  echo "$licznik" > "$STAN/mało-pamięci"
+  if [ "$licznik" -ge 2 ] && [ ! -f "$STAN/bezpiecznik" ]; then
+    docker ps -q --filter label=com.docker.compose.project=otservrank | xargs -r docker stop -t 20 >/dev/null
+    date -Is > "$STAN/bezpiecznik"
+    otservrank-powiadom "BEZPIECZNIK: wolne ${dostepne} MB RAM, kontenery listy zatrzymane, żeby chronić grę. Po opanowaniu sytuacji: sudo rm $STAN/bezpiecznik && sudo ~/otservrank/skrypty/02-baza.sh"
+  fi
+  PROBLEMY+=("mało wolnej pamięci hosta (${dostepne} MB)")
+else
+  rm -f "$STAN/mało-pamięci"
+fi
+[ -f "$STAN/bezpiecznik" ] && PROBLEMY+=("bezpiecznik włączony od $(cat "$STAN/bezpiecznik")")
+
+# 4. Świeżość kopii (godzinowa nie starsza niż 2 h)
+ostatnia=$(ls -1t /srv/otservrank/kopie/godzinowa/*.dump 2>/dev/null | head -1)
+if [ -f "$STAN/bezpiecznik" ]; then :
+elif [ -z "$ostatnia" ] || [ $(( $(date +%s) - $(stat -c %Y "$ostatnia") )) -gt 7200 ]; then
+  PROBLEMY+=("brak świeżej kopii godzinowej")
+fi
+
+# Powiadomienie tylko przy zmianie stanu
+TERAZ=$(printf '%s\n' "${PROBLEMY[@]+"${PROBLEMY[@]}"}" | sort)
+BYLO=$(cat "$STAN/ostatni" 2>/dev/null || true)
+if [ "$TERAZ" != "$BYLO" ]; then
+  if [ -n "$TERAZ" ]; then
+    otservrank-powiadom "problemy: $(echo "$TERAZ" | paste -sd ';' | sed 's/;/; /g')"
+  else
+    otservrank-powiadom "wszystko w porządku (problemy ustąpiły)"
+  fi
+  printf '%s' "$TERAZ" > "$STAN/ostatni"
+fi
+# Kod 0 zawsze: o problemach informuje powiadomienie, nie stan jednostki systemd.
+[ -z "$TERAZ" ] && echo "OK" || echo "$TERAZ"
+exit 0

@@ -30,11 +30,12 @@ for f in "$GEO" "$REALIP"; do rm -f "$f.bak"; [ -f "$f" ] && cp -p "$f" "$f.bak"
 install -m 644 "$TMP/geo" "$GEO"
 install -m 644 "$TMP/realip" "$REALIP"
 
-if nginx -t 2>/dev/null; then
+if wynik=$(nginx -t 2>&1); then
   systemctl reload nginx
   echo "Zaktualizowano $n zakresów Cloudflare."
 else
-  echo "nginx -t nie przeszedł, przywracam poprzednie pliki." >&2
+  echo "nginx -t nie przeszedł, przywracam poprzednie pliki:" >&2
+  echo "$wynik" >&2
   # Przywróć poprzednie pliki; przy pierwszym uruchomieniu usuń nowe, żeby nie zostawić
   # nginx w stanie, w którym nie wstanie po restarcie (to zabrałoby też stronę Runarii).
   for f in "$GEO" "$REALIP"; do if [ -f "$f.bak" ]; then mv "$f.bak" "$f"; else rm -f "$f"; fi; done

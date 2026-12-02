@@ -1,0 +1,45 @@
+#!/bin/bash
+# Test odtworzenia: najnowsza kopia trafia do tymczasowej bazy w kontenerze bez sieci,
+# z limitem pamięci i danymi na wolumenie kopii (nie w RAM). Sprawdza sumę kontrolną,
+# pełne odtworzenie i obecność tabel. Produkcyjna baza nie jest dotykana.
+# Ochrona gry: start tylko przy >= 600 MB wolnej pamięci, oom_score_adj 1000,
+# etykieta projektu otservrank (bezpiecznik może go zatrzymać).
+set -euo pipefail
+WOL=/srv/otservrank/kopie
+mountpoint -q "$WOL" || { echo "Wolumen kopii niezamontowany" >&2; exit 1; }
+if [ -f /var/lib/otservrank-kontrola/bezpiecznik ]; then echo "Bezpiecznik włączony, test pomijam."; exit 0; fi
+dostepne=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+[ "$dostepne" -ge 600 ] || { echo "Za mało wolnej pamięci (${dostepne} MB), test przełożony." >&2; exit 1; }
+
+OBRAZ=$(docker inspect -f '{{.Config.Image}}' otservrank-db-1)
+KOPIA=$(ls -1t "$WOL"/dzienna/*.dump "$WOL"/godzinowa/*.dump "$WOL"/reczna/*.dump 2>/dev/null | head -1 || true)
+[ -n "$KOPIA" ] || { echo "Brak kopii do testu" >&2; exit 1; }
+( cd "$(dirname "$KOPIA")" && sha256sum -c --quiet "$(basename "$KOPIA").sha256" )
+
+NAZWA=otservrank-test-odtworzenia
+DANE=$WOL/test-odtworzenia
+sprzatnij() { docker rm -f "$NAZWA" >/dev/null 2>&1 || true; rm -rf -- "$DANE"; }
+sprzatnij
+trap sprzatnij EXIT
+install -d -m 700 -o 70 -g 70 "$DANE"
+HASLO=$(openssl rand -hex 16)
+docker run -d --name "$NAZWA" --network none --memory 192m --memory-swap 192m --cpus 0.5 \
+  --oom-score-adj 1000 --label com.docker.compose.project=otservrank \
+  --pids-limit 64 --cap-drop ALL --security-opt no-new-privileges --user 70:70 --read-only \
+  --tmpfs /var/run/postgresql:size=1m,uid=70,gid=70,mode=0775 --tmpfs /tmp:size=16m,uid=70,gid=70 \
+  -v "$DANE:/var/lib/postgresql/data" \
+  -e POSTGRES_USER=otservrank -e POSTGRES_DB=otservrank -e POSTGRES_PASSWORD="$HASLO" \
+  "$OBRAZ" postgres -c shared_buffers=16MB -c fsync=off >/dev/null
+gotowa=0
+for _ in $(seq 1 60); do
+  if docker exec "$NAZWA" pg_isready -h 127.0.0.1 -U otservrank >/dev/null 2>&1; then gotowa=1; break; fi
+  sleep 1
+done
+[ "$gotowa" = 1 ] || { echo "Tymczasowa baza nie wstała" >&2; exit 1; }
+# Role z produkcji (bez haseł), żeby uprawnienia z kopii dało się odtworzyć.
+docker exec "$NAZWA" psql -q -U otservrank -d otservrank -c \
+  "CREATE ROLE otsr_owner NOLOGIN; CREATE ROLE otsr_app NOLOGIN; CREATE ROLE otsr_poller NOLOGIN;"
+docker exec -i "$NAZWA" pg_restore -U otservrank -d otservrank --exit-on-error < "$KOPIA"
+WYNIK=$(docker exec "$NAZWA" psql -U otservrank -d otservrank -Atc \
+  "select (select count(*) from schema_migrations) || ' migracji, ' || (select count(*) from servers) || ' serwerów, ' || (select count(*) from samples) || ' pomiarów'")
+echo "Test odtworzenia OK ($(basename "$KOPIA")): $WYNIK"

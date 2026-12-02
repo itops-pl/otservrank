@@ -7,12 +7,23 @@ Globalna lista i ranking serwerów Open Tibia na otservrank.com. Projekt jest ca
 | Element | Stan |
 |---|---|
 | `poller/` moduł odpytywania (status OT, port 7171) | gotowy rdzeń + testy (26/26), bez pętli z bazą |
-| `db/` schemat PostgreSQL i role | sprawdzone w kontenerze tymczasowym |
-| `compose.yml` | tylko baza, jeszcze nieuruchomiona |
-| `deploy/nginx/` | gotowe, niezainstalowane (czeka na DNS i certyfikat) |
+| Baza PostgreSQL (`otservrank-db-1`) | działa, limit 192 MB, dane na osobnym wolumenie 4 GB |
+| Kopie i monitoring (`skrypty/03`) | skrypty gotowe, instalacja czeka na zgodę |
+| otservrank.com (`skrypty/04`) | strona „Wkrótce” i nginx gotowe, czekają na zmianę DNS |
 | strona (SvelteKit), konta, głosy, płatności | kolejne etapy |
 
 Decyzje i plan opisuje [docs/PLAN.md](docs/PLAN.md).
+
+## Instalacja (kolejno, każdy skrypt można uruchomić ponownie)
+
+| Skrypt | Co robi |
+|---|---|
+| `sudo skrypty/01-wolumen.sh` | plik XFS 4 GB pod `/srv/otservrank/dane` (limit dysku dla listy) |
+| `sudo skrypty/02-baza.sh` | sekrety w `/etc/otservrank/db.env`, start bazy, migracje |
+| `sudo skrypty/03-kopie-monitoring.sh` | kopie co godzinę i codziennie, test odtworzenia, kontrola co 5 min, bezpiecznik pamięci |
+| `sudo skrypty/04-https.sh [wkrotce\|aplikacja]` | nginx + certyfikat; tylko gdy DNS wskazuje ten serwer |
+
+Na co dzień: `sudo skrypty/otservrank.sh ps|logs db|...`, migracje `sudo skrypty/migracje.sh`.
 
 ## Testy
 
@@ -34,7 +45,9 @@ sudo docker run --rm --memory 128m --read-only --cap-drop ALL --user 1000:1000 -
 ## Zasady oddzielenia od Runarii
 
 - Osobny projekt Compose `otservrank`, osobne sieci Dockera, baza w sieci bez wyjścia na świat.
-- Twarde limity pamięci bez swapu i `oom_score_adj: 1000`, żeby przy braku RAM system zabił listę, a nie grę.
+- Twarde limity pamięci bez swapu i `oom_score_adj: 1000`, żeby przy braku RAM system zabił listę, a nie grę. Bezpiecznik zatrzymuje listę, gdy wolnej pamięci hosta zostaje < 250 MB.
+- Dane na osobnym wolumenie 4 GB, więc lista nie zapełni dysku gry.
 - Sekrety w `/etc/otservrank/` (root, 600). Nic z `/etc/runaria` ani `~/runaria`.
-- Osobny blok nginx z własnymi strefami limitów (`otsr_*`), ruch tylko z Cloudflare.
+- Osobny blok nginx z własnymi strefami limitów (`otsr_*`), ruch tylko z Cloudflare (poza ścieżką Let's Encrypt).
+- Jednostki systemd z prefiksem `otservrank-`, kopie w `/var/backups/otservrank`.
 - Odpytywanie: tylko publiczne IPv4, porty od 1024 bez typowych usług, adres tego hosta tylko na 7171.
