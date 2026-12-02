@@ -1,0 +1,72 @@
+# OTServRank: osobny projekt Docker na wspólnym VPS z Runarią.
+# Zasady: własne sieci (baza bez wyjścia na świat), twarde limity pamięci bez swapu,
+# oom_score_adj 1000 (przy braku pamięci system zabija najpierw listę, nie grę),
+# brak uprawnień, system plików tylko do odczytu, porty wyłącznie na 127.0.0.1.
+# Sekrety poza repo: /etc/otservrank/*.env (root:root 600).
+#
+# Budżet pamięci (twardy): db 192 MB + poller 128 MB + app 256 MB = 576 MB.
+# Ten etap uruchamia tylko bazę; poller i app dochodzą w kolejnych etapach.
+
+name: otservrank
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  read_only: true
+  oom_score_adj: 1000
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  db:
+    <<: *hardening
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    user: "70:70"
+    env_file: /etc/otservrank/db.env
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - effective_cache_size=96MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - wal_buffers=1MB
+      - -c
+      - max_wal_size=256MB
+      - -c
+      - max_connections=20
+      - -c
+      - password_encryption=scram-sha-256
+      - -c
+      - log_min_duration_statement=1000
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    tmpfs:
+      - /var/run/postgresql:size=1m,uid=70,gid=70,mode=0775
+      - /tmp:size=16m,uid=70,gid=70
+    shm_size: 32m
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 0.5
+    pids_limit: 64
+    networks: [db]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "otservrank", "-d", "otservrank"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  # Sieć tylko wewnętrzna: baza nie ma wyjścia do internetu ani do sieci runaria_*.
+  db:
+    internal: true
+
+volumes:
+  db-data:
