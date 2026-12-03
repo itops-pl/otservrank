@@ -63,3 +63,33 @@ Właściciel ograniczył etap 3 do wyglądu i logo. Wybrany kierunek H2, opis w 
 - Dalej: aplikacja SvelteKit ze stroną główną według makiety H2 (tabela, zakładki wersji, boczne ramki), karta serwera, formularz dodawania. Pliki czcionek IBM Plex z własnej domeny.
 - Z przeglądu bezpieczeństwa (2026-12-03): w trybie „aplikacja” dodać Content-Security-Policy na poziomie serwera albo w aplikacji (dziś jest tylko w trybie „Wkrótce”). Adresy e-mail na stronach są w znacznikach `email_off`, bo ochrona adresów Cloudflare wstrzykuje skrypt, którego nasze CSP nie przepuszcza.
 - Bramka „tylko Cloudflare” (2026-12-03): wyłączona na prośbę właściciela w trybie „Wkrótce”. Jego sieć podawała dla otservrank.com adres serwera zamiast adresów Cloudflare (stary wpis z czasu wydawania certyfikatu, nawet przy pytaniu 1.1.1.1), więc nginx zrywał mu połączenia (444). Bramka jest teraz osobnym plikiem: `sudo skrypty/04-https.sh wkrotce otwarta` albo `... aplikacja cloudflare`. Przed startem aplikacji (logowanie, formularze) włączyć ją z powrotem i wtedy wrócić do Authenticated Origin Pulls.
+
+## Stan etapu 3: strona (2026-12-03)
+
+Działa kontener `otservrank-app-1` (SvelteKit 3, Node 24, 256 MB, port tylko 127.0.0.1:3100, sieci `db` i `www`).
+Kod w `app/`, uruchomienie `sudo skrypty/07-strona.sh`, przełączenie domeny `sudo skrypty/04-https.sh aplikacja [otwarta|cloudflare]`.
+
+- Strony (EN bez przedrostka, PL pod `/pl`): ranking `/`, nowe `/new`, startujące `/soon`, kraje `/countries`, pomoc `/help`, serwer `/server/<slug>` z wykresem (24 h, 7 dni, 30 dni, rok), `sitemap.xml`, `robots.txt`. `/bot` zostaje statyczny w nginx.
+- Bez skryptów w przeglądarce: strony składa serwer (`csr = false`), wykresy i paski to SVG rysowane na serwerze, filtry to zwykłe linki. Dzięki temu CSP w trybie „aplikacja” zakazuje wszystkich skryptów.
+- Baza: rola `otsr_app`, tylko odczyt. Lista wszystkich zweryfikowanych serwerów jest trzymana w pamięci i odświeżana co 30 s (statystyki z pomiarów co 10 min), więc ruch na stronie nie przekłada się na zapytania do bazy. Historia do wykresu: pamięć na 60 s, najwyżej 400 wpisów. Przy kilku tysiącach serwerów filtrowanie trzeba będzie przenieść do SQL.
+- Ranking: unikalni gracze; gdy serwer ich nie podaje, liczba postaci z tyldą (~). Serwer jest „online”, gdy ostatnia udana odpowiedź ma mniej niż 20 min. Niewidziane dłużej niż 30 dni znikają z list, ich strona zostaje.
+- Zakładki wersji i filtry powstają z danych (pokazują tylko to, co jest na liście).
+- Zapora: sieć strony 172.30.12.0/24 nie może otwierać żadnych nowych połączeń (łańcuch `OTSR-WWW` w `otservrank-zapora`).
+- Indeksowanie wyłączone do startu: `OTSR_NOINDEX=1` w `compose.yml` (nagłówek `X-Robots-Tag: noindex`). Przy starcie usunąć tę zmienną i przebudować kontener.
+- Testy: `app/test/logika.test.ts` (logika), `sudo skrypty/test-strony.sh [katalog]` (żywa aplikacja na tymczasowej bazie z danymi próbnymi; z katalogiem zapisuje strony do podglądu).
+- Poza zakresem (etap 4 i dalej): konta, formularz dodawania serwera, głosy, wyróżnienia, flagi krajów jako obrazki, własne pliki czcionki IBM Plex.
+
+Domena od 2026-12-03 działa w trybie „aplikacja”, bramka otwarta (decyzja właściciela, patrz wyżej).
+Powrót do strony „Wkrótce”: `sudo skrypty/04-https.sh wkrotce otwarta`.
+
+Przegląd bezpieczeństwa strony (agent, 2026-12-03): bez poważnych luk. Poprawione po przeglądzie:
+
+- Migracja 004: `otsr_app` nie ma żadnych praw zapisu i czyta tylko wybrane kolumny (bez kodu weryfikacji, adresów IP i powodu blokady). Etap 4 musi dodać wąskie prawa zapisu osobną migracją.
+- Zapora dopasowuje sieć strony także po interfejsie (`otsr-www`), a z mostu pollera przepuszcza tylko jego własne adresy.
+- Link zmiany języka na stronie błędu nie może już wskazać innej domeny (adresy zaczynające się od `//`).
+- Zapytania o historię: jedno naraz na serwer i zakres, najwyżej dwa równoległe. Po błędzie bazy lista i statystyki są ponawiane z przerwą.
+- Teksty od serwerów są czyszczone ze znaków sterujących i znaków kierunku pisma.
+- Budowa obrazu ma limit pamięci Node (384 MB), żeby nie zabrać pamięci grze.
+
+Do zrobienia przed etapem 4: włączyć bramkę Cloudflare (i Authenticated Origin Pulls) za zgodą właściciela, założyć skrzynkę contact@otservrank.com.
+

@@ -57,7 +57,7 @@ Napis OTSERVRANK: własne litery ze ściętymi rogami, rysowane kreską o grubo�
 (odstęp liter 6,3). „OTSERV” w kolorze tekstu, „RANK” w kolorze akcentu. Nie zastępować czcionką.
 Nie używać żadnych grafik z Tibii.
 
-## Układ strony głównej (do zrobienia w aplikacji)
+## Układ strony głównej (wdrożony w `app/`, styl w `app/src/app.css`)
 
 1. Pasek 56 px: logo, menu (Ranking, Nowe, Startują wkrótce, Kraje, Pomoc), wyszukiwarka, PL/EN, Zaloguj, przycisk „Dodaj serwer”.
 2. Linia tytułu: „Ranking serwerów Open Tibia”, liczba serwerów online i graczy, godzina aktualizacji.
@@ -70,3 +70,10 @@ Nie używać żadnych grafik z Tibii.
 
 `deploy/www/index.html` („Wkrótce”) i `deploy/www/bot.html` korzystają z `deploy/www/static/otsr.css`.
 Nie mają skryptów ani stylów w treści, więc w trybie „Wkrótce” nginx wysyła ścisłe Content-Security-Policy.
+
+## Aplikacja
+
+Style aplikacji są w jednym arkuszu `app/src/app.css`. W treści stron nie wolno używać atrybutu `style`
+ani znaczników `<style>` i `<script>`: zablokuje je Content-Security-Policy. Szerokości pasków i wykresy
+to atrybuty SVG. Kraj pokazujemy na razie jako dwuliterowy kod w ramce (bez obrazków flag).
+

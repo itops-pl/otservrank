@@ -5,7 +5,8 @@
 # Sekrety poza repo: /etc/otservrank/*.env (root:root 600).
 #
 # Budżet pamięci (twardy): db 192 MB + poller 128 MB + app 256 MB = 576 MB.
-# Etap 2: baza + poller; app dochodzi w kolejnym etapie.
+# Etap 3: baza + poller + app (strona; rola otsr_app ma po migracji 004 tylko odczyt wybranych kolumn).
+# Pliki poller.env i app.env powstają w skryptach 05 i 07; bez nich kontener nie połączy się z bazą.
 
 name: otservrank
 
@@ -73,7 +74,8 @@ services:
     build: ./poller
     image: otservrank-poller:local
     user: node
-    env_file: /etc/otservrank/poller.env
+    env_file:
+      - { path: /etc/otservrank/poller.env, required: false }
     environment:
       HEARTBEAT_FILE: /tmp/heartbeat
     tmpfs:
@@ -96,6 +98,44 @@ services:
       retries: 3
       start_period: 60s
 
+  app:
+    <<: *hardening
+    build: ./app
+    image: otservrank-app:local
+    user: node
+    env_file:
+      - { path: /etc/otservrank/app.env, required: false }
+    environment:
+      PORT: "3000"
+      HOST: 0.0.0.0
+      ORIGIN: https://otservrank.com
+      # nginx podaje adres gościa w X-Real-IP (ustawiany przez nginx, nie przez gościa).
+      ADDRESS_HEADER: x-real-ip
+      BODY_SIZE_LIMIT: 16K
+      # Do oficjalnego startu strona prosi wyszukiwarki, żeby jej nie indeksowały.
+      OTSR_NOINDEX: "1"
+    tmpfs:
+      - /tmp:size=8m,uid=1000,gid=1000
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 1.0
+    pids_limit: 128
+    ulimits:
+      nofile: { soft: 2048, hard: 2048 }
+    # Port tylko na 127.0.0.1: z internetu stronę widać wyłącznie przez nginx.
+    ports:
+      - "127.0.0.1:3100:3000"
+    # db: tylko baza; www: sieć dla portu z hosta, bez wyjścia na świat (skrypty/bin/otservrank-zapora).
+    networks: [db, www]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
 networks:
   # Sieć tylko wewnętrzna: baza nie ma wyjścia do internetu ani do sieci runaria_*.
   db:
@@ -114,3 +154,12 @@ networks:
     ipam:
       config:
         - subnet: 172.30.11.0/24
+  # Sieć strony: potrzebna tylko po to, żeby nginx z hosta trafił na port kontenera.
+  # Zapora nie przepuszcza z niej żadnych nowych połączeń (strona nie ma po co łączyć się ze światem).
+  www:
+    driver_opts:
+      com.docker.network.bridge.name: otsr-www
+      com.docker.network.bridge.enable_icc: "false"
+    ipam:
+      config:
+        - subnet: 172.30.12.0/24

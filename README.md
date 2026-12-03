@@ -10,7 +10,8 @@ Globalna lista i ranking serwerów Open Tibia na otservrank.com. Projekt jest ca
 | Baza PostgreSQL (`otservrank-db-1`) | działa, limit 192 MB, dane na osobnym wolumenie 4 GB |
 | Kopie i monitoring (`skrypty/03`) | działa: kopie co godzinę i codziennie, test odtworzenia, kontrola co 5 min |
 | otservrank.com (`skrypty/04`) | działa przez Cloudflare (SSL Full strict), strona „Wkrótce”, certyfikat LE do 2027-03-02 |
-| strona (SvelteKit), konta, głosy, płatności | kolejne etapy |
+| Strona (`app/`, `otservrank-app-1`) | działa: ranking, filtry, strona serwera z wykresem, EN/PL; limit 256 MB, tylko odczyt bazy |
+| konta, dodawanie serwerów, głosy, płatności | kolejne etapy |
 
 Decyzje i plan opisuje [docs/PLAN.md](docs/PLAN.md).
 
@@ -21,7 +22,9 @@ Decyzje i plan opisuje [docs/PLAN.md](docs/PLAN.md).
 | `sudo skrypty/01-wolumen.sh` | plik XFS 4 GB pod `/srv/otservrank/dane` (limit dysku dla listy) |
 | `sudo skrypty/02-baza.sh` | sekrety w `/etc/otservrank/db.env`, start bazy, migracje |
 | `sudo skrypty/03-kopie-monitoring.sh` | kopie co godzinę i codziennie, test odtworzenia, kontrola co 5 min, bezpiecznik pamięci |
-| `sudo skrypty/04-https.sh [wkrotce\|aplikacja]` | nginx + certyfikat; tylko gdy DNS wskazuje ten serwer |
+| `sudo skrypty/04-https.sh [wkrotce\|aplikacja] [otwarta\|cloudflare]` | nginx + certyfikat; tryb strony i bramka „tylko Cloudflare” |
+| `sudo skrypty/05-poller.sh` | zapora, migracje, start sprawdzarki |
+| `sudo skrypty/07-strona.sh` | zapora sieci strony, budowa i start strony na 127.0.0.1:3100 |
 
 Na co dzień: `sudo skrypty/otservrank.sh ps|logs db|...`, migracje `sudo skrypty/migracje.sh`.
 
@@ -34,6 +37,9 @@ sudo docker run --rm --network none --memory 256m --memory-swap 256m --read-only
   --security-opt no-new-privileges --user 1000:1000 -v "$PWD/poller:/app:ro" -w /app \
   node:24-bookworm-slim node --test test/*.test.ts
 ```
+
+Strona: testy logiki tak samo jak wyżej z katalogiem `app` (`node --test test/logika.test.ts`),
+a test żywej aplikacji na tymczasowej bazie z danymi próbnymi: `sudo skrypty/test-strony.sh`.
 
 Ręczne sprawdzenie jednego serwera:
 

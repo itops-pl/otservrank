@@ -34,7 +34,7 @@ elif ! grep -qx otservrank-db-1 <<<"$LISTA" && [ ! -f "$STAN/bezpiecznik" ]; the
   PROBLEMY+=("brak kontenera otservrank-db-1")
 fi
 for k in $LISTA; do
-  [[ "$k" == otservrank-test-* ]] && continue
+  [[ "$k" == otservrank-test-* || "$k" == otsr-test-* ]] && continue
   read -r dziala zdrowie oom restarty < <(docker inspect -f '{{.State.Running}} {{if .State.Health}}{{.State.Health.Status}}{{else}}brak{{end}} {{.State.OOMKilled}} {{.RestartCount}}' "$k")
   [ "$dziala" = "true" ] || { [ -f "$STAN/bezpiecznik" ] || PROBLEMY+=("$k nie działa"); continue; }
   [ "$zdrowie" = "unhealthy" ] && PROBLEMY+=("$k niezdrowy")
