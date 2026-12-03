@@ -1,0 +1,118 @@
+#!/usr/bin/python3 -I
+# Przedłuża blokadę usuwania (Object Lock, tryb compliance) wszystkich bieżących plików
+# repozytorium kopii w B2 do „teraz + DNI”. Domyślna blokada bucketu liczy się od wysłania
+# pliku, a restic nie wysyła ponownie plików, które się nie zmieniają (config, keys/, stare
+# paczki). Bez przedłużania po 30 dniach dałoby się je skasować kluczem z tego serwera.
+# Blokadę w trybie compliance można tylko wydłużyć, nigdy skrócić.
+#
+# Czyta RESTIC_REPOSITORY (s3:https://<host>/<bucket>/<prefiks>), AWS_ACCESS_KEY_ID
+# i AWS_SECRET_ACCESS_KEY ze środowiska (ustawia je otservrank-kopia-zdalna).
+# Bez zależności spoza biblioteki standardowej.
+
+import base64
+import datetime as dt
+import hashlib
+import hmac
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+
+DNI = int(os.environ.get('BLOKADA_DNI', '30'))
+NS = '{http://s3.amazonaws.com/doc/2006-03-01/}'
+
+
+def konfiguracja():
+    repo = os.environ['RESTIC_REPOSITORY']
+    if not repo.startswith('s3:https://'):
+        sys.exit('RESTIC_REPOSITORY musi mieć postać s3:https://host/bucket/prefiks')
+    host, _, reszta = repo[len('s3:https://'):].partition('/')
+    bucket, _, prefiks = reszta.partition('/')
+    # s3.eu-central-003.backblazeb2.com -> eu-central-003
+    region = host.split('.')[1]
+    return host, region, bucket, prefiks.strip('/')
+
+
+HOST, REGION, BUCKET, PREFIKS = konfiguracja()
+KLUCZ = os.environ['AWS_ACCESS_KEY_ID']
+SEKRET = os.environ['AWS_SECRET_ACCESS_KEY']
+
+
+def _hmac(k: bytes, msg: str) -> bytes:
+    return hmac.new(k, msg.encode(), hashlib.sha256).digest()
+
+
+def zapytanie(metoda: str, sciezka: str, query: dict, body: bytes = b'', dodatkowe: dict | None = None) -> bytes:
+    """Zapytanie S3 podpisane AWS Signature V4."""
+    teraz = dt.datetime.now(dt.timezone.utc)
+    amz_date = teraz.strftime('%Y%m%dT%H%M%SZ')
+    dzien = teraz.strftime('%Y%m%d')
+    payload_hash = hashlib.sha256(body).hexdigest()
+    naglowki = {'host': HOST, 'x-amz-content-sha256': payload_hash, 'x-amz-date': amz_date}
+    for k, v in (dodatkowe or {}).items():
+        naglowki[k.lower()] = v
+    uri = urllib.parse.quote(sciezka, safe='/-_.~')
+    qs = '&'.join(f"{urllib.parse.quote(k, safe='-_.~')}={urllib.parse.quote(v, safe='-_.~')}"
+                  for k, v in sorted(query.items()))
+    podpisane = ';'.join(sorted(naglowki))
+    kanoniczne = '\n'.join([
+        metoda, uri, qs,
+        ''.join(f'{k}:{naglowki[k].strip()}\n' for k in sorted(naglowki)),
+        podpisane, payload_hash,
+    ])
+    zakres = f'{dzien}/{REGION}/s3/aws4_request'
+    do_podpisu = '\n'.join(['AWS4-HMAC-SHA256', amz_date, zakres, hashlib.sha256(kanoniczne.encode()).hexdigest()])
+    k = _hmac(_hmac(_hmac(_hmac(('AWS4' + SEKRET).encode(), dzien), REGION), 's3'), 'aws4_request')
+    podpis = hmac.new(k, do_podpisu.encode(), hashlib.sha256).hexdigest()
+    naglowki['authorization'] = (f'AWS4-HMAC-SHA256 Credential={KLUCZ}/{zakres}, '
+                                 f'SignedHeaders={podpisane}, Signature={podpis}')
+    url = f'https://{HOST}{uri}' + (f'?{qs}' if qs else '')
+    req = urllib.request.Request(url, data=body if metoda == 'PUT' else None, method=metoda,
+                                 headers={k: v for k, v in naglowki.items() if k != 'host'})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        tresc = e.read()[:300].decode(errors='replace')
+        raise RuntimeError(f'{metoda} {sciezka}: HTTP {e.code} {tresc}') from None
+
+
+def lista_plikow() -> list[str]:
+    klucze, token = [], None
+    while True:
+        q = {'list-type': '2', 'prefix': PREFIKS + '/' if PREFIKS else ''}
+        if token:
+            q['continuation-token'] = token
+        drzewo = ET.fromstring(zapytanie('GET', f'/{BUCKET}', q))
+        klucze += [el.text for el in drzewo.iter(NS + 'Key')]
+        token_el = drzewo.find(NS + 'NextContinuationToken')
+        if drzewo.findtext(NS + 'IsTruncated') != 'true' or token_el is None:
+            return klucze
+        token = token_el.text
+
+
+def main() -> None:
+    do_kiedy = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=DNI)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    body = (f'<Retention xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Mode>COMPLIANCE</Mode>'
+            f'<RetainUntilDate>{do_kiedy}</RetainUntilDate></Retention>').encode()
+    md5 = base64.b64encode(hashlib.md5(body).digest()).decode()
+    pliki = lista_plikow()
+    if not pliki:
+        sys.exit('Repozytorium w B2 jest puste, nie ma czego blokować')
+    bledy = 0
+    for klucz in pliki:
+        try:
+            zapytanie('PUT', f'/{BUCKET}/{klucz}', {'retention': ''}, body,
+                      {'content-md5': md5, 'content-type': 'application/xml'})
+        except RuntimeError as e:
+            bledy += 1
+            print(e, file=sys.stderr)
+    print(f'Blokada do {do_kiedy}: {len(pliki) - bledy}/{len(pliki)} plików')
+    if bledy:
+        sys.exit(1)
+
+
+if __name__ == '__main__':
+    main()

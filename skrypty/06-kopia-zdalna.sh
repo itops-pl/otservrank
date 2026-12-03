@@ -11,7 +11,9 @@ command -v restic >/dev/null || { echo "Brak programu restic (apt install restic
 chown root:root /etc/otservrank/kopia-zdalna.env
 chmod 600 /etc/otservrank/kopia-zdalna.env
 
-install -m 755 -o root -g root "$KAT/skrypty/bin/otservrank-kopia-zdalna" /usr/local/sbin/otservrank-kopia-zdalna
+for f in otservrank-kopia-zdalna otservrank-b2-blokada otservrank-kontrola; do
+  install -m 755 -o root -g root "$KAT/skrypty/bin/$f" "/usr/local/sbin/$f"
+done
 install -d -m 700 -o root -g root /var/cache/otservrank-restic
 
 cat > $SD/otservrank-kopia-zdalna.service <<'EOF'
@@ -19,7 +21,6 @@ cat > $SD/otservrank-kopia-zdalna.service <<'EOF'
 Description=OTServRank: kopia zdalna (B2)
 After=network-online.target srv-otservrank-kopie.mount
 Wants=network-online.target
-ConditionPathExists=/etc/otservrank/kopia-zdalna.env
 OnFailure=otservrank-alarm@%n.service
 
 [Service]
@@ -31,11 +32,22 @@ IOSchedulingClass=idle
 MemoryMax=300M
 ProtectSystem=strict
 ReadWritePaths=/var/cache/otservrank-restic
-ProtectHome=read-only
+ProtectHome=yes
 PrivateTmp=true
+PrivateDevices=yes
+ProtectProc=invisible
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
+ProtectKernelLogs=yes
 ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+CapabilityBoundingSet=
 NoNewPrivileges=yes
 EOF
 

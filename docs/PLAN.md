@@ -42,7 +42,7 @@ Przy każdym etapie osobny agent przeglądu bezpieczeństwa.
 Działa: kontener `otservrank-poller-1` (128 MB, sieci `db` i `wyjscie` 172.30.11.0/24), zapora
 `otservrank-zapora.service` (zamknięta przy błędzie, sprawdzana co 5 min przez kontrolę),
 migracje 002 i 003, Runaria jako pierwszy zweryfikowany wpis. Sieć bazy bez adresu hosta.
-Kopia zdalna B2 gotowa w `skrypty/06-kopia-zdalna.sh`, czeka na bucket (docs/KOPIA-ZDALNA.md).
+Kopia zdalna B2 działa od 2026-12-03 (bucket `otservrank-kopie-dffc26`, blokada usuwania przedłużana codziennie, docs/KOPIA-ZDALNA.md). Strona https://otservrank.com/bot opisuje sprawdzarkę (kontakt contact@otservrank.com).
 
 ## Do zrobienia z przeglądu bezpieczeństwa (etap 2), dla etapów 3–4
 

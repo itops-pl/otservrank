@@ -58,7 +58,7 @@ zastosuj() {
 }
 
 install -d -m 755 "$SN" /var/www/otservrank "$ACME/.well-known/acme-challenge"
-install -m 644 "$KAT/deploy/www/index.html" /var/www/otservrank/index.html
+for f in index.html bot.html; do install -m 644 "$KAT/deploy/www/$f" "/var/www/otservrank/$f"; done
 
 # 1. Zakresy Cloudflare (skrypt ma własny test i przywracanie, działa też bez naszego bloku).
 "$KAT/deploy/nginx/odswiez-cloudflare.sh"

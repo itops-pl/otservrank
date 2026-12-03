@@ -80,6 +80,15 @@ elif [ -z "$ostatnia" ] || [ $(( $(date +%s) - $(stat -c %Y "$ostatnia") )) -gt 
   PROBLEMY+=("brak świeżej kopii godzinowej")
 fi
 
+# 5. Kopia zdalna (gdy włączona): ostatnia udana nie starsza niż 48 h. Warunek to włączony
+# timer, a nie plik konfiguracji: usunięcie pliku ma dać alarm, a nie ciszę.
+if systemctl is-enabled -q otservrank-kopia-zdalna.timer 2>/dev/null && [ ! -f "$STAN/bezpiecznik" ]; then
+  znacznik=/var/cache/otservrank-restic/ostatnia-ok
+  if [ ! -f "$znacznik" ] || [ $(( $(date +%s) - $(stat -c %Y "$znacznik") )) -gt 172800 ]; then
+    PROBLEMY+=("brak udanej kopii zdalnej (B2) od ponad 48 h")
+  fi
+fi
+
 # Powiadomienie tylko przy zmianie stanu
 TERAZ=$(printf '%s\n' "${PROBLEMY[@]+"${PROBLEMY[@]}"}" | sort)
 BYLO=$(cat "$STAN/ostatni" 2>/dev/null || true)

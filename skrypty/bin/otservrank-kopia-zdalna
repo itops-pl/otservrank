@@ -22,11 +22,17 @@ fi
 
 ostatnia=$(ls -1t /srv/otservrank/kopie/dzienna/otservrank-*.dump 2>/dev/null | head -1 || true)
 [ -n "$ostatnia" ] || { echo "Brak kopii dziennej do wysłania" >&2; exit 1; }
+# Stary zrzut to błąd, a nie „sukces”: inaczej codziennie wysyłalibyśmy wciąż ten sam plik.
+wiek=$(( $(date +%s) - $(stat -c %Y "$ostatnia") ))
+[ "$wiek" -le 93600 ] || { echo "Najnowsza kopia dzienna ma $((wiek / 3600)) h, nie wysyłam starej" >&2; exit 1; }
 # Wysyłamy tylko zrzut, który przeszedł kontrolę sumy.
 ( cd "$(dirname "$ostatnia")" && sha256sum -c --quiet "$(basename "$ostatnia").sha256" )
 
 restic backup --no-scan --tag otservrank --host otservrank "$ostatnia"
 restic forget --tag otservrank --host otservrank --keep-daily 14 --keep-weekly 8 --keep-monthly 6 --prune
+# Blokada usuwania wszystkich bieżących plików repozytorium przedłużona do teraz + 30 dni.
+/usr/local/sbin/otservrank-b2-blokada
 # Co tydzień sprawdzenie spójności 5% danych w buckecie.
 [ "$(date +%u)" = 1 ] && restic check --read-data-subset=5%
+date -Is > "$RESTIC_CACHE_DIR/ostatnia-ok"
 echo "Kopia zdalna OK: $(basename "$ostatnia")"
