@@ -10,6 +10,9 @@
 		%sveltekit.head%
 	</head>
 	<body>
+		<!-- Cloudflare nie podmienia adresów e-mail: jego skrypt i tak blokuje nasze CSP. -->
+		<!--email_off-->
 		%sveltekit.body%
+		<!--/email_off-->
 	</body>
 </html>

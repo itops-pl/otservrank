@@ -77,3 +77,11 @@ Style aplikacji są w jednym arkuszu `app/src/app.css`. W treści stron nie woln
 ani znaczników `<style>` i `<script>`: zablokuje je Content-Security-Policy. Szerokości pasków i wykresy
 to atrybuty SVG. Kraj pokazujemy na razie jako dwuliterowy kod w ramce (bez obrazków flag).
 
+## Formularze i strony konta
+
+- Formularz to zwykła karta z polami jedno pod drugim, bez wyśrodkowanego „okna logowania”. Logowanie i rejestracja mają 380 px szerokości, formularz wpisu 720 px, oba przy lewej krawędzi.
+- Etykieta nad polem (12 px, szara), pole 34 px wysokości na tle strony, podpowiedź pod polem (12 px). Błąd: czerwona ramka pola i czerwone zdanie pod nim.
+- Przyciski: główny w kolorze akcentu (`.guzik`), poboczny z ramką (`.drugi`), groźny z czerwoną ramką (`.grozny`).
+- Komunikaty (`.uwaga`): pasek z lewej w kolorze akcentu, zielony dla powodzenia, czerwony dla błędu.
+- Stan wpisu jako etykieta: zielona „na liście”, bursztynowa „niepotwierdzony”, czerwona „zablokowany”.
+- Kod do MOTD w ramce z pismem o stałej szerokości; kliknięcie zaznacza cały kod.

@@ -2,7 +2,7 @@
 	import Kraj from './Kraj.svelte';
 	import { exp, temu, za } from './format.ts';
 	import { adresListy, type Filtry } from './filtry.ts';
-	import { KONTAKT, sciezka, slownik } from './i18n.ts';
+	import { sciezka, slownik } from './i18n.ts';
 	import type { DaneListy } from './server/lista.ts';
 	import type { Lang } from './typy.ts';
 
@@ -80,6 +80,6 @@
 	<section class="karta">
 		<h2>{t.bok.masz}</h2>
 		<p>{t.bok.maszTekst}</p>
-		<p><a href={sciezka(lang, '/help') + '#add'}>{t.wczesnaWiecej}</a> · <a href={'mailto:' + KONTAKT}>{KONTAKT}</a></p>
+		<p><a href={sciezka(lang, '/account/add')}>{t.bok.maszDodaj}</a> · <a href={sciezka(lang, '/help') + '#add'}>{t.wczesnaWiecej}</a></p>
 	</section>
 </aside>

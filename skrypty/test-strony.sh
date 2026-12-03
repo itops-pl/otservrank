@@ -43,7 +43,8 @@ docker run -d --name "$ID-app" --network "$NET" --memory 256m --cpus 1 --pids-li
   --label com.docker.compose.project=otservrank --oom-score-adj 1000 \
   --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp \
   -e PGHOST="$ID-db" -e PGPORT=5432 -e PGDATABASE=otservrank -e PGUSER=otsr_app -e PGPASSWORD \
-  -e PORT=3000 -e HOST=0.0.0.0 -e ORIGIN=https://otservrank.com -e OTSR_NOINDEX=1 -e BODY_SIZE_LIMIT=16K \
+  -e PORT=3000 -e HOST=0.0.0.0 -e ORIGIN=https://otservrank.com -e OTSR_NOINDEX=1 -e BODY_SIZE_LIMIT=64K \
+  -e ADDRESS_HEADER=x-real-ip -e OTSR_REJESTRACJA=1 \
   otservrank-app:test >/dev/null
 for _ in $(seq 1 30); do
   docker exec "$ID-app" node -e "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" 2>/dev/null && break
@@ -56,10 +57,33 @@ if [ -n "$WYJSCIE" ]; then
   MONT=(-v "$WYJSCIE:/wyjscie" -e WYJSCIE=/wyjscie)
 fi
 kod=0
-docker run --rm --network "$NET" --memory 256m --cpus 1 --pids-limit 128 -u 1000:1000 \
-  --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp \
-  -e BAZA="http://$ID-app:3000" "${MONT[@]}" \
-  -v "$KAT/app/test:/t:ro" -w /t "$NODE_IMG" node --test --test-concurrency=1 dym.ts || kod=$?
+# testuj plik [opcje dockera...]
+testuj() {
+  local plik=$1; shift
+  docker run --rm --network "$NET" --memory 256m --cpus 1 --pids-limit 128 -u 1000:1000 \
+    --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp \
+    -e BAZA="http://$ID-app:3000" "$@" \
+    -v "$KAT/app/test:/t:ro" -w /t "$NODE_IMG" node --test --test-concurrency=1 "$plik"
+}
+testuj dym.ts "${MONT[@]}" || kod=$?
+
+# Konta: faza 1 (rejestracja, logowanie, wpisy), potem skrypt udaje pollera i nadaje admina, faza 2.
+if [ "$kod" = 0 ]; then
+  testuj konta-dym.ts -e FAZA=1 || kod=$?
+fi
+if [ "$kod" = 0 ]; then
+  docker exec -i "$ID-db" psql -X -q -v ON_ERROR_STOP=1 -U otservrank -d otservrank >/dev/null <<'SQL'
+UPDATE users SET is_admin = true WHERE email = 'admin-etap4@otservrank-test.net';
+SELECT poller_mark_verified(id, '198.51.100.77') FROM servers
+  WHERE host = 'proba1.otservrank-test.net' AND owner_id = (SELECT id FROM users WHERE email = 'a-etap4@otservrank-test.net');
+DELETE FROM verify_requests WHERE server_id IN (SELECT id FROM servers WHERE status = 'verified');
+INSERT INTO server_state (server_id, last_check_at, last_ok_at, online, unique_online, max_players)
+  SELECT id, now(), now(), 12, 9, 100 FROM servers WHERE host = 'proba1.otservrank-test.net' AND status = 'verified';
+UPDATE verify_requests SET attempts = 5, last_attempt_at = now(), last_error = 'token_missing'
+  WHERE server_id = (SELECT id FROM servers WHERE host = 'proba3.otservrank-test.net');
+SQL
+  testuj konta-dym.ts -e FAZA=2 "${MONT[@]}" || kod=$?
+fi
 if [ "$kod" != 0 ]; then
   echo "--- dziennik strony ---" >&2
   docker logs --tail 40 "$ID-app" >&2 || true

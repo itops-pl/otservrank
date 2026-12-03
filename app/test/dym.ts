@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { czysty } from './wspolne.ts';
 
 const BAZA = process.env.BAZA ?? 'http://127.0.0.1:3000';
 const WYJSCIE = process.env.WYJSCIE ?? '';
@@ -13,32 +14,6 @@ async function daj(sciezka: string, init?: RequestInit) {
 	return { r, t: await r.text() };
 }
 
-/** Nazwy atrybutów wszystkich znaczników (wartości w cudzysłowach są pomijane, a nie przeszukiwane). */
-function atrybuty(html: string): string[] {
-	const nazwy: string[] = [];
-	const znacznik = /<[a-zA-Z][^\s/>]*((?:\s+[^\s=>"'\/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/g;
-	const atrybut = /\s+([^\s=>"'\/]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/g;
-	for (const m of html.matchAll(znacznik)) for (const a of m[1].matchAll(atrybut)) nazwy.push(a[1].toLowerCase());
-	return nazwy;
-}
-
-/** Żadnych skryptów poza danymi schema.org, żadnych stylów w treści, żadnych obsług zdarzeń. */
-function czysty(html: string, gdzie: string) {
-	const skrypty = html.match(/<script\b[^>]*>/gi) ?? [];
-	for (const s of skrypty) assert.equal(s, '<script type="application/ld+json">', `${gdzie}: niedozwolony skrypt ${s}`);
-	assert.ok(!/<style\b/i.test(html), `${gdzie}: znacznik style`);
-	assert.ok(!/<(iframe|object|embed|base|form\s[^>]*action="(?!\/))/i.test(html), `${gdzie}: niedozwolony znacznik`);
-	const nazwy = atrybuty(html);
-	assert.ok(nazwy.length > 20, `${gdzie}: nie udało się odczytać atrybutów`);
-	for (const n of nazwy) {
-		assert.ok(n !== 'style' && n !== 'srcdoc', `${gdzie}: atrybut ${n}`);
-		assert.ok(!n.startsWith('on'), `${gdzie}: atrybut zdarzenia ${n}`);
-	}
-	for (const m of html.matchAll(/\s(?:href|src|action)="([^"]*)"/g)) {
-		assert.ok(!/^\s*(javascript|data|vbscript):/i.test(m[1]), `${gdzie}: adres ${m[1].slice(0, 40)}`);
-	}
-}
-
 const wiersze = (html: string) => (html.match(/<tr class="r\b/g) ?? []).length;
 
 test('strona główna EN', async () => {
@@ -46,6 +21,7 @@ test('strona główna EN', async () => {
 	assert.equal(r.status, 200);
 	assert.match(r.headers.get('content-type') ?? '', /^text\/html/);
 	assert.equal(r.headers.get('cache-control'), 'public, max-age=30');
+	assert.match(t, /<!--email_off-->[\s\S]*mailto:contact@otservrank\.com[\s\S]*<!--\/email_off-->/, 'adres kontaktowy poza podmianą Cloudflare');
 	assert.equal(r.headers.get('x-robots-tag'), 'noindex');
 	assert.match(t, /<html lang="en">/);
 	assert.match(t, /<h1[^>]*>Open Tibia server ranking<\/h1>/);

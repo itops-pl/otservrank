@@ -111,9 +111,11 @@ services:
       ORIGIN: https://otservrank.com
       # nginx podaje adres gościa w X-Real-IP (ustawiany przez nginx, nie przez gościa).
       ADDRESS_HEADER: x-real-ip
-      BODY_SIZE_LIMIT: 16K
+      # Opis serwera ma do 4000 znaków; w formularzu znaki spoza ASCII zajmują po kilka bajtów.
+      BODY_SIZE_LIMIT: 64K
       # Do oficjalnego startu strona prosi wyszukiwarki, żeby jej nie indeksowały.
       OTSR_NOINDEX: "1"
+      # Zakładanie kont włącza OTSR_REJESTRACJA=1 w /etc/otservrank/app.env (sudo skrypty/08-konta.sh rejestracja otwarta).
     tmpfs:
       - /tmp:size=8m,uid=1000,gid=1000
     mem_limit: 256m

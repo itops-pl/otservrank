@@ -10,8 +10,9 @@ Globalna lista i ranking serwerów Open Tibia na otservrank.com. Projekt jest ca
 | Baza PostgreSQL (`otservrank-db-1`) | działa, limit 192 MB, dane na osobnym wolumenie 4 GB |
 | Kopie i monitoring (`skrypty/03`) | działa: kopie co godzinę i codziennie, test odtworzenia, kontrola co 5 min |
 | otservrank.com (`skrypty/04`) | działa przez Cloudflare (SSL Full strict), strona „Wkrótce”, certyfikat LE do 2027-03-02 |
-| Strona (`app/`, `otservrank-app-1`) | działa: ranking, filtry, strona serwera z wykresem, EN/PL; limit 256 MB, tylko odczyt bazy |
-| konta, dodawanie serwerów, głosy, płatności | kolejne etapy |
+| Strona (`app/`, `otservrank-app-1`) | działa: ranking, filtry, strona serwera z wykresem, EN/PL; limit 256 MB |
+| Konta i wpisy (`app/`, migracja 005) | działa: rejestracja, logowanie, dodawanie serwera z kodem w MOTD, panel właściciela i admina |
+| głosy, regulamin i polityka, płatności | kolejne etapy |
 
 Decyzje i plan opisuje [docs/PLAN.md](docs/PLAN.md).
 
@@ -24,7 +25,8 @@ Decyzje i plan opisuje [docs/PLAN.md](docs/PLAN.md).
 | `sudo skrypty/03-kopie-monitoring.sh` | kopie co godzinę i codziennie, test odtworzenia, kontrola co 5 min, bezpiecznik pamięci |
 | `sudo skrypty/04-https.sh [wkrotce\|aplikacja] [otwarta\|cloudflare]` | nginx + certyfikat; tryb strony i bramka „tylko Cloudflare” |
 | `sudo skrypty/05-poller.sh` | zapora, migracje, start sprawdzarki |
-| `sudo skrypty/07-strona.sh` | zapora sieci strony, budowa i start strony na 127.0.0.1:3100 |
+| `sudo skrypty/07-strona.sh` | zapora sieci strony, migracje, budowa i start strony na 127.0.0.1:3100 |
+| `sudo skrypty/08-konta.sh ...` | rejestracja otwarta/zamknięta, nadanie admina, przypisanie wpisu do konta, link do hasła |
 
 Na co dzień: `sudo skrypty/otservrank.sh ps|logs db|...`, migracje `sudo skrypty/migracje.sh`.
 

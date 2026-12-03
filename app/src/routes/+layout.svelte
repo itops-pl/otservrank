@@ -2,6 +2,7 @@
 	import '../app.css';
 	import { page } from '$app/state';
 	import { KONTAKT, sciezka, slownik, wInnymJezyku } from '#lib/i18n.ts';
+	import { slownikKonta } from '#lib/i18n-konto.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -43,7 +44,8 @@
 				<span>/</span>
 				<a href={wInnymJezyku(page.url.pathname, 'en') + page.url.search} hreflang="en" lang="en" aria-current={lang === 'en' ? 'true' : undefined}>EN</a>
 			</span>
-			<a class="przycisk" href={sciezka(lang, '/help') + '#add'}>{t.dodaj}</a>
+			<a class="konto" href={sciezka(lang, '/account')} aria-current={bez === '/account' || bez.startsWith('/account/') || bez === '/login' || bez === '/register' ? 'page' : undefined}>{slownikKonta(lang).konto}</a>
+			<a class="przycisk" href={sciezka(lang, '/account/add')}>{t.dodaj}</a>
 		</div>
 	</div>
 </header>

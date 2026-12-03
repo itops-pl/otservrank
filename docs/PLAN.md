@@ -93,3 +93,35 @@ Przegląd bezpieczeństwa strony (agent, 2026-12-03): bez poważnych luk. Popraw
 
 Do zrobienia przed etapem 4: włączyć bramkę Cloudflare (i Authenticated Origin Pulls) za zgodą właściciela, założyć skrzynkę contact@otservrank.com.
 
+## Stan etapu 4: konta i wpisy (2026-12-03)
+
+Kod w `app/` (strony `/login`, `/register`, `/account`, `/admin`, także pod `/pl`), baza w migracji 005, obsługa z serwera w `skrypty/08-konta.sh`.
+
+- **Konta.** E-mail i hasło (co najmniej 10 znaków, skrót scrypt N=2^15, r=8, p=3, liczony po jednym naraz, żeby logowania nie zajęły całej pamięci kontenera). Adres e-mail nie jest potwierdzany, bo poczty jeszcze nie ma. Zapomniane hasło: jednorazowy link ważny 24 h, który wystawia admin w panelu albo `sudo skrypty/08-konta.sh link <e-mail>`.
+- **Sesje.** Ciasteczko `__Host-otsr` (HttpOnly, Secure, SameSite=Lax), w bazie tylko skrót identyfikatora. Ważne 30 dni od ostatniego użycia, najdłużej 180 dni. Najwyżej 10 sesji na konto (najstarsza wypada). Zmiana hasła i blokada konta kończą wszystkie sesje, a zmiana hasła unieważnia też wystawione linki.
+- **Formularze.** Bez skryptów w przeglądarce. Ochrona przed wysłaniem z obcej strony: SvelteKit odrzuca POST bez zgodnego nagłówka Origin. Strony publiczne nie czytają sesji, więc dalej są jednakowe dla wszystkich i mogą być w pamięci podręcznej; strony konta mają `Cache-Control: no-store` (rozpoznawane po trasie, nie po zapisie adresu, więc `/%61ccount` też).
+- **Dodawanie serwera.** Nazwa, host, port statusu i dane opisowe. Wpis dostaje kod `otservrank-…`; właściciel wpisuje go w MOTD albo nazwie serwera i naciska „Sprawdź teraz”. Sprawdza poller (najwyżej 5 prób, raz na minutę na adres IP). Właściciel widzi tylko ogólny wynik, nigdy surowego kodu błędu.
+- **Reguły adresów.** Adres (host, port) zajmuje dopiero wpis zweryfikowany albo zablokowany; wpis oczekujący niczego nie rezerwuje i znika po 7 dniach. Wpis zablokowany, który był kiedyś zweryfikowany, dalej trzyma adres i IP, więc blokady nie da się obejść nowym wpisem. „Blokada” wpisu nigdy niezweryfikowanego to przeniesienie do archiwum: adresu nie zajmuje, żeby nikt nie mógł cudzego adresu zająć samym zgłoszeniem. Adresu wpisu nie da się zmienić (usuń i dodaj od nowa).
+- **Limity.** Na konto: 5 wpisów oczekujących, 20 wszystkich, 10 dodań na dobę, 20 próśb o sprawdzenie na godzinę; liczone w jednej transakcji z blokadą, więc zgłoszenia wysłane naraz limitu nie przebijają. W całej liście najwyżej 3000 wpisów oczekujących. Limitu wpisów oczekujących na host nie ma celowo (pozwalał obcym zablokować dodanie cudzego serwera). Z jednego adresu IP 5 nowych kont na dobę (IPv6 liczone siecią /64, także w nginx). Logowanie: 8 złych haseł na parę adres IP i e-mail w 15 minut, 30 na adres IP, 60 wszystkich prób na godzinę z adresu. W całym serwisie 30 nowych kont na godzinę (`OTSR_KONTA_NA_GODZINE`). nginx: 10 żądań na minutę na logowanie i rejestrację, 30 wysłanych formularzy na minutę z adresu.
+- **Prawa w bazie.** `otsr_app` wstawia wpisy tylko jako oczekujące i zmienia tylko dane opisowe. Statusu, właściciela, adresu i kodu nie zmienia. Usunięcie, prośba o sprawdzenie, blokada i odblokowanie idą przez funkcje (`app_server_remove`, `app_verify_request`, `admin_server_ban`, `admin_server_unban`). Weryfikuje dalej wyłącznie poller.
+- **Panel admina** (`/admin`, dla innych kont wygląda jak strona 404): wpisy wszystkich stanów, blokada z powodem i odblokowanie (wpis wraca do oczekujących), konta, blokada konta (usuwa też jego wpisy nigdy niezweryfikowane), link do hasła, dziennik zdarzeń. Prawa admina nadaje tylko `sudo skrypty/08-konta.sh admin <e-mail>`. Z panelu nie da się zablokować konta admina ani wystawić mu linku.
+- **Dziennik** (`events`): rejestracje, logowania, dodania i zmiany wpisów, działania admina. Trzymany 90 dni. Nieudane logowania liczymy tylko w pamięci, żeby atak nie zapełniał bazy.
+- **Sprzątanie** co godzinę (`app_cleanup`): wygasłe sesje i linki, wpisy niepotwierdzone przez 7 dni, archiwum po 30 dniach.
+- **Rejestracja** jest wyłączona, dopóki w `/etc/otservrank/app.env` nie ma `OTSR_REJESTRACJA=1` (`sudo skrypty/08-konta.sh rejestracja otwarta`).
+- **Testy:** `app/test/konta.test.ts` (logika) i `app/test/konta-dym.ts` (żywa aplikacja, dwie fazy; między nimi skrypt udaje pollera). Uruchamia je `sudo skrypty/test-strony.sh`.
+
+Przegląd bezpieczeństwa etapu 4 (2026-12-03): bez luk krytycznych i poważnych, 14 uwag średnich i niskich. Poprawione przed wdrożeniem: rozpoznawanie stron prywatnych po trasie, limity nginx dla IPv6 po sieci /64, limity dodawania wpisów w transakcji, limit rejestracji rezerwowany przed zapisem, zdjęty limit na host, blokada wpisu niezweryfikowanego jako archiwum, sprzątanie po blokadzie konta, niedziałający licznik globalny, `updated_at` ustawiany wyzwalaczem (aplikacja nie ma do niego prawa), sprzątanie dziennika partiami, limit sesji, kody linków do hasła poza logami, jedna kolejka scrypt, adres strony tylko z widocznych znaków ASCII, jedna postać zapisu nazwy.
+
+Znane ograniczenia (do etapu 5 i dalej):
+
+- Blokada logowania po e-mailu: ktoś, kto zna cudzy adres, może złymi hasłami z wielu adresów IP utrudnić właścicielowi logowanie (100 prób na godzinę na e-mail). Świadomy kompromis do czasu Turnstile.
+- Blokadę wpisu da się obejść nowym adresem IP albo przekierowaniem portu. Wymaga ręcznej reakcji admina.
+- Poller zapisuje wynik sprawdzenia od razu, więc czas odpowiedzi zdradza trochę o sieci docelowej, a host z rotacją DNS może być sprawdzany pod różnymi adresami. Do poprawy w pollerze: zapis wyników po całej partii i limit różnych celów na konto.
+- Przejęta rola `otsr_app` nadal może przez funkcje archiwizować i blokować wpisy (nie może ich weryfikować ani zmieniać adresów).
+
+- Bez poczty nie ma potwierdzenia adresu e-mail. Ktoś może założyć konto na cudzy adres; do czasu poczty rozwiązuje to admin.
+- Nie ma jeszcze regulaminu ani polityki prywatności. Formularz rejestracji mówi krótko, jakie dane przechowujemy.
+- Nie ma zabezpieczenia przed automatami typu Turnstile (wymaga skryptu w przeglądarce i zmiany CSP). Na razie pole-pułapka i limity.
+- Brak usuwania konta przez użytkownika i brak zmiany adresu e-mail.
+- Wpis Runarii nie ma właściciela. Po założeniu konta: `sudo skrypty/08-konta.sh wlasciciel runaria <e-mail>`.
+
