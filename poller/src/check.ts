@@ -14,7 +14,12 @@ export interface CheckResult {
   ms: number;
 }
 
-export const CHECK_DEADLINE_MS = 8000;
+// Pusta odpowiedź (połączenie zamknięte bez danych) to często limit zapytań o status po stronie serwera:
+// Canary/TFS odrzucają drugie zapytanie z tego samego adresu w ciągu statusTimeout (domyślnie 5 s).
+// Przy zbiegu z innym odpytującym (np. monitoringiem za tym samym NAT) ponawiamy raz, po 6 s.
+export const EMPTY_RETRY_DELAY_MS = 6000;
+// 8 s na zwykłe sprawdzenie + 6 s przerwy przed ponowieniem po pustej odpowiedzi.
+export const CHECK_DEADLINE_MS = 8000 + EMPTY_RETRY_DELAY_MS;
 
 export interface CheckDeps {
   fetchOpts?: FetchOptions;
@@ -24,7 +29,10 @@ export interface CheckDeps {
   preferIp?: string | null;
   // Wywoływane po rozwiązaniu adresu, przed połączeniem; false = pomiń (limit na adres IP).
   gate?: (ip: string) => boolean;
+  emptyRetryDelayMs?: number;
 }
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function errorCode(e: unknown): string {
   return e && typeof e === 'object' && 'code' in e ? String((e as { code: unknown }).code) : 'unknown';
@@ -41,7 +49,11 @@ export async function checkServer(host: string, port: number, policy: TargetPoli
   const work = (async () => {
     ip = await resolveTarget(host, port, policy, deps.resolver ?? systemResolver, deps.preferIp);
     if (deps.gate && !deps.gate(ip)) throw Object.assign(new Error('ip_gated'), { code: 'ip_gated' });
-    const raw = await fetchFn(ip, port, deps.fetchOpts ?? DEFAULT_FETCH);
+    let raw = await fetchFn(ip, port, deps.fetchOpts ?? DEFAULT_FETCH);
+    if (raw.length === 0) {
+      await sleep(deps.emptyRetryDelayMs ?? EMPTY_RETRY_DELAY_MS);
+      raw = await fetchFn(ip, port, deps.fetchOpts ?? DEFAULT_FETCH);
+    }
     return parseStatus(raw);
   })();
   work.catch(() => {}); // po przekroczeniu limitu wynik i tak ignorujemy
