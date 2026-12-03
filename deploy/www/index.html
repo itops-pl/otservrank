@@ -3,31 +3,82 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OTServRank: Open Tibia server list</title>
+<title>OTServRank: Open Tibia server ranking</title>
 <meta name="description" content="OTServRank: an honest ranking of Open Tibia servers, with real player counts, history charts and owner verification. Coming soon.">
 <meta name="robots" content="noindex">
-<style>
-  :root { --bg: #0d1117; --fg: #e6edf3; --muted: #8b949e; --accent: #e3b341; }
-  @media (prefers-color-scheme: light) { :root { --bg: #f6f8fa; --fg: #1f2328; --muted: #59636e; --accent: #9a6700; } }
-  * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--fg);
-         font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 24px 16px; }
-  main { max-width: 560px; }
-  h1 { font-size: clamp(28px, 6vw, 40px); margin: 0 0 8px; letter-spacing: -0.02em; }
-  h1 span { color: var(--accent); }
-  p { margin: 0 0 12px; }
-  .muted { color: var(--muted); font-size: 14px; }
-  hr { border: 0; border-top: 1px solid color-mix(in srgb, var(--muted) 30%, transparent); margin: 20px 0; }
-</style>
+<meta name="theme-color" content="#1a1c20">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/otsr.css">
 </head>
 <body>
+<!--email_off-->
+<header class="pasek">
+  <div class="pasek-srodek">
+    <a class="logo" href="/" aria-label="OTServRank"><img src="/static/logo.svg" width="199" height="28" alt="OTServRank"></a>
+    <nav class="menu" aria-label="Main">
+      <a href="/bot">Status checker</a>
+      <a href="mailto:contact@otservrank.com">Contact</a>
+    </nav>
+  </div>
+</header>
+
 <main>
-  <h1>OTServ<span>Rank</span></h1>
-  <p>An honest ranking of Open Tibia servers: real (unique) player counts, history charts and verified owners.</p>
-  <p class="muted">Coming soon.</p>
-  <hr>
-  <p lang="pl">Uczciwy ranking serwerów Open Tibia: prawdziwe (unikalne) liczby graczy, wykresy historii i zweryfikowani właściciele.</p>
-  <p class="muted" lang="pl">Wkrótce.</p>
+  <h1>Open Tibia server ranking <span class="stan">Coming soon</span></h1>
+  <p class="pod">Ordered by players, not by what the owner types in.</p>
+
+  <div class="karta">
+    <ul class="lista">
+      <li><span class="nr">1</span><span><b>Real player counts.</b> We check every server ourselves and count unique players, not characters.</span></li>
+      <li><span class="nr">2</span><span><b>History.</b> Charts of players and uptime, so you can see whether a server is growing or dying.</span></li>
+      <li><span class="nr">3</span><span><b>Verified owners.</b> A server is listed only after its owner proves it is theirs.</span></li>
+    </ul>
+  </div>
+
+  <div class="siatka">
+    <div class="karta">
+      <h2>Running a server?</h2>
+      <p>Listing will be free. Read what our <a href="/bot">status checker</a> does before you add yours.</p>
+    </div>
+    <div class="karta">
+      <h2>Questions</h2>
+      <p>Write to <a href="mailto:contact@otservrank.com">contact@otservrank.com</a>.</p>
+    </div>
+  </div>
+
+  <div lang="pl">
+    <p class="dzial">Po polsku</p>
+    <h1>Ranking serwerów Open Tibia <span class="stan">Wkrótce</span></h1>
+    <p class="pod">Kolejność ustalają gracze, a nie to, co wpisze właściciel.</p>
+
+    <div class="karta">
+      <ul class="lista">
+        <li><span class="nr">1</span><span><b>Prawdziwe liczby graczy.</b> Każdy serwer sprawdzamy sami i liczymy unikalnych graczy, a nie postaci.</span></li>
+        <li><span class="nr">2</span><span><b>Historia.</b> Wykresy graczy i dostępności, żeby było widać, czy serwer rośnie, czy gaśnie.</span></li>
+        <li><span class="nr">3</span><span><b>Zweryfikowani właściciele.</b> Serwer trafia na listę dopiero, gdy właściciel potwierdzi, że jest jego.</span></li>
+      </ul>
+    </div>
+
+    <div class="siatka">
+      <div class="karta">
+        <h2>Masz serwer?</h2>
+        <p>Dodanie będzie darmowe. Zanim dodasz swój, przeczytaj, co robi nasza <a href="/bot">sprawdzarka</a>.</p>
+      </div>
+      <div class="karta">
+        <h2>Pytania</h2>
+        <p>Napisz na <a href="mailto:contact@otservrank.com">contact@otservrank.com</a>.</p>
+      </div>
+    </div>
+  </div>
 </main>
+
+<footer class="stopka">
+  <div class="stopka-srodek">
+    <span>OTServRank. Independent list, not affiliated with the makers of Tibia.</span>
+    <span class="prawo"><a href="/bot">Status checker</a><a href="mailto:contact@otservrank.com">Contact</a></span>
+  </div>
+</footer>
+<!--/email_off-->
 </body>
 </html>

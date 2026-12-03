@@ -55,3 +55,10 @@ Kopia zdalna B2 działa od 2026-12-03 (bucket `otservrank-kopie-dffc26`, blokada
   zweryfikowany serwer (podszywanie przez pośrednika TCP).
 - Pola z odpowiedzi serwerów (`reported_name`, `software`, `motd` itd.) są już po dekodowaniu encji:
   strona musi je zawsze escapować.
+
+## Stan etapu 3: wygląd i logo (2026-12-03)
+
+Właściciel ograniczył etap 3 do wyglądu i logo. Wybrany kierunek H2, opis w `docs/WYGLAD.md`.
+- Zrobione: logo i ikony w `deploy/www/static/`, strona „Wkrótce” i `/bot` w nowym stylu, wspólny arkusz `otsr.css`, ścisłe Content-Security-Policy w trybie „Wkrótce”.
+- Dalej: aplikacja SvelteKit ze stroną główną według makiety H2 (tabela, zakładki wersji, boczne ramki), karta serwera, formularz dodawania. Pliki czcionek IBM Plex z własnej domeny.
+- Z przeglądu bezpieczeństwa (2026-12-03): w trybie „aplikacja” dodać Content-Security-Policy na poziomie serwera albo w aplikacji (dziś jest tylko w trybie „Wkrótce”). Adresy e-mail na stronach są w znacznikach `email_off`, bo ochrona adresów Cloudflare wstrzykuje skrypt, którego nasze CSP nie przepuszcza.

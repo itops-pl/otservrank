@@ -58,7 +58,17 @@ zastosuj() {
 }
 
 install -d -m 755 "$SN" /var/www/otservrank "$ACME/.well-known/acme-challenge"
-for f in index.html bot.html; do install -m 644 "$KAT/deploy/www/$f" "/var/www/otservrank/$f"; done
+# Kolejność: najpierw pliki statyczne, potem konfiguracja nginx, na końcu strony HTML.
+# Nowa strona odwołuje się do /static/, więc nie może wyjść przed blokiem, który je serwuje.
+install -d -m 755 /var/www/otservrank/static
+for f in "$KAT"/deploy/www/static/*; do
+  [ -f "$f" ] && [ ! -L "$f" ] || continue
+  case "$f" in *.css|*.svg|*.ico|*.png) ;; *) continue ;; esac
+  install -m 644 "$f" "/var/www/otservrank/static/$(basename "$f")"
+done
+strony() { local f; for f in index.html bot.html; do install -m 644 "$KAT/deploy/www/$f" "/var/www/otservrank/$f"; done; }
+# Pierwsza instalacja: strony muszą istnieć, zanim nginx dostanie pełny blok.
+[ -f /var/www/otservrank/index.html ] || strony
 
 # 1. Zakresy Cloudflare (skrypt ma własny test i przywracanie, działa też bez naszego bloku).
 "$KAT/deploy/nginx/odswiez-cloudflare.sh"
@@ -94,6 +104,7 @@ zastosuj \
   "$KAT/deploy/nginx/otservrank-proxy.conf:$SN/otservrank-proxy.conf" \
   "$KAT/deploy/nginx/tryb-$TRYB.conf:$SN/otservrank-tryb.conf" \
   "$KAT/deploy/nginx/otservrank.conf:$SITE"
+strony
 
 # 4. Comiesięczne odświeżanie zakresów Cloudflare.
 install -m 755 -o root -g root "$KAT/deploy/nginx/odswiez-cloudflare.sh" /usr/local/sbin/otservrank-odswiez-cloudflare
