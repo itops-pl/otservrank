@@ -7,11 +7,16 @@
 # WARUNEK: rekordy A otservrank.com i www w Cloudflare wskazują ten serwer. Pierwszy
 # certyfikat: najprościej z szarą chmurką (DNS only), potem włączyć proxy i tryb SSL
 # „Full (strict)”. Zmiana DNS tylko za zgodą właściciela.
-# Użycie: sudo skrypty/04-https.sh [wkrotce|aplikacja]   (domyślnie wkrotce)
+# Użycie: sudo skrypty/04-https.sh [wkrotce|aplikacja] [otwarta|cloudflare]
+#   tryb domyślny: wkrotce
+#   bramka domyślna: otwarta dla „wkrotce”, cloudflare dla „aplikacja”
+#     cloudflare = połączenia spoza Cloudflare zrywane (444), otwarta = obsługiwane
 set -euo pipefail
 KAT=$(cd "$(dirname "$0")/.." && pwd)
 TRYB=${1:-wkrotce}
 [ "$TRYB" = wkrotce ] || [ "$TRYB" = aplikacja ] || { echo "Tryb: wkrotce albo aplikacja" >&2; exit 2; }
+if [ "$TRYB" = aplikacja ]; then BRAMKA=${2:-cloudflare}; else BRAMKA=${2:-otwarta}; fi
+[ "$BRAMKA" = otwarta ] || [ "$BRAMKA" = cloudflare ] || { echo "Bramka: otwarta albo cloudflare" >&2; exit 2; }
 [ "$(id -u)" -eq 0 ] || { echo "Uruchom przez sudo." >&2; exit 1; }
 
 SITE=/etc/nginx/sites-available/otservrank.conf
@@ -103,6 +108,7 @@ fi
 zastosuj \
   "$KAT/deploy/nginx/otservrank-proxy.conf:$SN/otservrank-proxy.conf" \
   "$KAT/deploy/nginx/tryb-$TRYB.conf:$SN/otservrank-tryb.conf" \
+  "$KAT/deploy/nginx/bramka-$BRAMKA.conf:$SN/otservrank-bramka.conf" \
   "$KAT/deploy/nginx/otservrank.conf:$SITE"
 strony
 
@@ -131,4 +137,4 @@ WantedBy=timers.target
 EOF
 systemctl daemon-reload
 systemctl enable --now otservrank-cloudflare.timer
-echo "otservrank.com włączone w trybie: $TRYB"
+echo "otservrank.com włączone w trybie: $TRYB, bramka: $BRAMKA"
