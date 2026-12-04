@@ -125,3 +125,22 @@ Znane ograniczenia (do etapu 5 i dalej):
 - Brak usuwania konta przez użytkownika i brak zmiany adresu e-mail.
 - Wpis Runarii nie ma właściciela. Po założeniu konta: `sudo skrypty/08-konta.sh wlasciciel runaria <e-mail>`.
 
+
+## Etap 6: sklep z reklamami, rozpoznanie (2026-12-04)
+
+Jak sprzedaje otservlist.org (stan z 2026-12-04, z ich strony /advertise i panelu klienta; nie kopiujemy tekstów ani wyglądu):
+
+- Waluta wirtualna („gold coins”): 250 = 25 €, 500 = 50 €, 1000 (+50) = 100 €, 2000 (+200) = 200 €, 5000 (+750) = 500 €. Płatność PayPal i kryptowaluty.
+- Podświetlenie na liście: 185 monet/tydzień, 740/miesiąc, do tego +30 punktów w rankingu.
+- Ramka „featured” u góry każdej strony (do 12 serwerów rotowanych): 100 monet/tydzień, 400/miesiąc.
+- Odliczanie do startu nad listą, jeden serwer naraz: 90 €/dzień (zamawiane przez formularz kontaktowy).
+- Banery CPC 468×60, 300×250, 125×125: 0,06 € za klik, minimum 6 €, jeden klik z IP liczony raz, moderacja banerów do 24 h, panel statystyk.
+- W panelu: kupno monet, banery, kampanie, vouchery.
+
+Propozycja dla OTServRank (do decyzji właściciela):
+
+- Ceny wprost w EUR i PLN, bez wirtualnej waluty (mniej kroków dla klienta, brak przedpłaconego salda do rozliczania). Płatność Stripe Checkout: karta, BLIK, Przelewy24; faktura automatycznie.
+- Produkty: wyróżnienie na liście (tydzień, miesiąc), miejsce w ramce „Polecane”, odliczanie startu jako miejsce na górze strony (dzień), później banery z liczeniem kliknięć jak wyżej.
+- Uczciwość rankingu jako wyróżnik: płatne wiersze są nad tabelą, oznaczone gwiazdką i bez numeru, ale nie dostają punktów i nie zmieniają kolejności rankingu (inaczej niż +30 punktów na otservlist).
+- Panel klienta w /account: zakup, daty ważności, faktury, statystyki wyświetleń i kliknięć wyróżnienia.
+- Wymagania przed startem: regulamin i polityka prywatności (etap 5), konto Stripe właściciela, dane firmy tylko w regulaminie i na fakturze.
