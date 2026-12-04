@@ -23,7 +23,7 @@
 <header class="pasek">
 	<div class="pasek-srodek">
 		<a class="logo" href={sciezka(lang, '/')} aria-label="OTServRank">
-			<img src="/static/logo.svg" width="199" height="28" alt="OTServRank" />
+			<img src="/static/logo.svg?v=h4" width="173" height="40" alt="OTServRank" />
 		</a>
 		<nav class="menu" aria-label={t.menuOpis}>
 			{#each menu as m (m.href)}
@@ -56,7 +56,7 @@
 
 <footer class="stopka">
 	<div class="stopka-srodek">
-		<img class="przygaszone" src="/static/logo.svg" width="114" height="16" alt="OTServRank" />
+		<img class="przygaszone" src="/static/logo.svg?v=h4" width="95" height="22" alt="OTServRank" />
 		<span>{t.stopka}</span>
 		<span class="prawo">
 			<a href={sciezka(lang, '/help')}>{t.menu.pomoc}</a>

@@ -43,23 +43,30 @@ Tekst na akcencie (przyciski, aktywna zakładka): `#1a1c20`.
 - Liczby w kolumnach: `font-variant-numeric: tabular-nums`.
 - Pliki czcionek mają być serwowane z naszej domeny (bez Google Fonts). Do czasu ich dodania strony używają czcionki systemowej.
 
-## Logo
+## Logo (herb H4, od 2026-12-04)
 
-Pliki w `deploy/www/static/`:
+Właściciel odrzucił znaki geometryczne (rundy 4 i 5) i wybrał herb fantasy H4 (runda 6).
+Pliki w `deploy/www/static/` robi `skrypty/logo/eksport.py` (płaskie kształty SVG, bez czcionek i gradientów):
 
-- `logo.svg`: znak i napis, na ciemne tło (nagłówek strony, 199×28).
-- `logo-jasne-tlo.svg`: to samo na jasne tło.
-- `znak.svg`: sam znak (siatka 17×16).
-- `favicon.svg`, `favicon.ico` (16, 32, 48), `apple-touch-icon.png` (180).
+- `logo.svg`: herb i napis na ciemne tło (proporcje 207,4 × 48; w pasku 173 × 40, w stopce 95 × 22).
+- `logo-jasne-tlo.svg`: to samo na jasne tło (napis grafitowy, RANK ciemniejszym pomarańczem).
+- `logo-pion.svg`: herb nad pomarańczową wstęgą z napisem, na profile i grafiki.
+- `znak.svg`: sam herb.
+- `favicon.svg`, `favicon.ico` (16, 32, 48): sama tarcza z wieżą (miecze i korona w 16 px są nieczytelne).
+- `apple-touch-icon.png` (180): pełny herb.
 
-Znak: zamek z trzema wieżami o wysokości rosnącej jak słupki rankingu, najwyższa w kolorze akcentu.
-Napis OTSERVRANK: własne litery ze ściętymi rogami, rysowane kreską o grubości 1,2 na siatce 5×7
-(odstęp liter 6,3). „OTSERV” w kolorze tekstu, „RANK” w kolorze akcentu. Nie zastępować czcionką.
+Herb: tarcza w kształcie „żelazka” z pomarańczową ramą (lewa połowa jaśniejsza, prawa ciemniejsza), pole grafitowe
+w dwóch odcieniach, na polu biała wieża z trzema blankami, bramą i oknem, pod nią pomarańczowa listwa.
+Za tarczą dwa skrzyżowane miecze (stalowe ostrza, złote jelce, skórzana rękojeść), nad tarczą mała korona.
+Napis OTSERVRANK: własne ciężkie litery z szeryfami, „OTSERV” jasne, „RANK” pomarańczowe, cień przesunięty w dół.
+Ikony PNG i ICO: ImageMagick (`convert -background none -density 600 favicon.svg -resize 16x16 …`); jego
+renderer SVG psuje napis (clipPath), więc napisu nie rasteryzować nim, tylko w przeglądarce.
+Linki do plików mają `?v=h4`, bo nginx podaje pliki statyczne z pamięcią na dobę: przy zmianie logo podbić wersję.
 Nie używać żadnych grafik z Tibii.
 
 ## Układ strony głównej (wdrożony w `app/`, styl w `app/src/app.css`)
 
-1. Pasek 56 px: logo, menu (Ranking, Nowe, Startują wkrótce, Kraje, Pomoc), wyszukiwarka, PL/EN, Zaloguj, przycisk „Dodaj serwer”.
+1. Pasek 56 px: logo (herb 40 px), menu (Ranking, Nowe, Startują wkrótce, Kraje, Pomoc), wyszukiwarka, PL/EN, Zaloguj, przycisk „Dodaj serwer”.
 2. Linia tytułu: „Ranking serwerów Open Tibia”, liczba serwerów online i graczy, godzina aktualizacji.
 3. Zakładki wersji (Wszystkie, 7.4, 7.72, 8.0, 8.60, 10.98, 12.x, 13.x, 15.x, Inne) i filtry: Typ, Kraj, Exp, Mapa.
 4. Tabela: #, Serwer (nazwa, flaga, adres), Gracze (liczba / max, pasek zapełnienia), Uptime, Exp, Typ, Wersja.

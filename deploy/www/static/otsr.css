@@ -47,7 +47,7 @@ code {
   gap: 8px 24px;
 }
 .logo { display: flex; align-items: center; padding: 14px 0; }
-.logo img { display: block; height: 28px; width: auto; }
+.logo img { display: block; height: 40px; width: auto; }
 .menu { margin-left: auto; display: flex; gap: 18px; font-size: 14px; font-weight: 500; }
 .menu a { color: #b9bec5; }
 .menu a[aria-current="page"] { color: #fff; }
