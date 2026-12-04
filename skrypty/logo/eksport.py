@@ -1,7 +1,8 @@
 # Pliki produkcyjne logo H4 (herb fantasy). Użycie: OUT=deploy/www/static python3 skrypty/logo/eksport.py
 import sys, importlib.util, os
 S = os.path.dirname(os.path.abspath(__file__))
-sys.argv = ['herb.py', os.path.join(S, 'tmp-r6'), 'x']
+import tempfile
+sys.argv = ['herb.py', tempfile.mkdtemp(), 'x']  # herb.py zapisuje też podgląd; tu nie jest potrzebny
 spec = importlib.util.spec_from_file_location('herb', os.path.join(S, 'herb.py')); h = importlib.util.module_from_spec(spec); spec.loader.exec_module(h)
 OUT = os.environ['OUT']
 H4 = h.herb(h.wieza(), korona_nad=True)
