@@ -12,6 +12,7 @@ import {
 	wszystkieProby
 } from '#lib/server/limity.ts';
 import { rejestracjaOtwarta } from '#lib/server/rejestracja.ts';
+import { kluczTurnstile, sprawdzTurnstile, turnstileWlaczony } from '#lib/server/turnstile.ts';
 import { ktoZalogowany, zalozSesje } from '#lib/server/sesja.ts';
 import { ileZAdresu, kluczIp, zapisz } from '#lib/server/zdarzenia.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -20,7 +21,7 @@ const KONT_Z_ADRESU_NA_DOBE = 5;
 
 export const load: PageServerLoad = async (event) => {
 	if (await ktoZalogowany(event)) redirect(303, sciezka(event.locals.lang, '/account'));
-	return { otwarta: rejestracjaOtwarta() };
+	return { otwarta: rejestracjaOtwarta(), klucz: kluczTurnstile() };
 };
 
 export const actions: Actions = {
@@ -30,7 +31,7 @@ export const actions: Actions = {
 		const wpisany = String(f.get('email') ?? '').slice(0, 254);
 		const haslo = f.get('password');
 		const haslo2 = f.get('password2');
-		const zle = (kod: number, blad: 'email' | 'hasloKrotkie' | 'hasloDlugie' | 'hasloEmail' | 'hasloRozne' | 'zajety' | 'limitRejestracji' | 'zajete' | 'formularz') =>
+		const zle = (kod: number, blad: 'email' | 'hasloKrotkie' | 'hasloDlugie' | 'hasloEmail' | 'hasloRozne' | 'zajety' | 'limitRejestracji' | 'zajete' | 'formularz' | 'regulamin' | 'turnstile') =>
 			fail(kod, { email: wpisany, blad });
 
 		// Pole-pułapka: człowiek go nie widzi, automat zwykle je wypełnia.
@@ -40,6 +41,7 @@ export const actions: Actions = {
 		const bladHasla = sprawdzHaslo(haslo, email);
 		if (bladHasla) return zle(400, bladHasla);
 		if (haslo !== haslo2) return zle(400, 'hasloRozne');
+		if (f.get('terms') !== '1') return zle(400, 'regulamin');
 
 		const ip = ipGoscia(event);
 		const kip = kluczIp(ip);
@@ -53,6 +55,12 @@ export const actions: Actions = {
 		noweKonta.dodaj('wszystkie');
 		rejestracjeZAdresu.dodaj(kip);
 		if ((await ileZAdresu('register', ip, 24)) >= KONT_Z_ADRESU_NA_DOBE) return zle(429, 'limitRejestracji');
+		// Po limitach, żeby automat nie zużywał zapytań do Cloudflare.
+		if (turnstileWlaczony()) {
+			const t = await sprawdzTurnstile(f.get('cf-turnstile-response'), ip, 'register');
+			if (t === 'blad') return zle(503, 'zajete');
+			if (t !== 'ok') return zle(400, 'turnstile');
+		}
 
 		let id: number | 'zajety';
 		try {

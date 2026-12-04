@@ -3,7 +3,7 @@ import { poprawnaGrupa } from './wersje.ts';
 export const PVP = ['pvp', 'no_pvp', 'pvp_enforced', 'war', 'fun', 'other'] as const;
 export const MAPY = ['real', 'custom', 'evo', 'other'] as const;
 export const EXP = ['low', 'mid', 'high', 'fun'] as const;
-export const SORT = ['players', 'uptime'] as const;
+export const SORT = ['players', 'uptime', 'votes'] as const;
 export const NA_STRONE = 50;
 
 export interface Filtry {

@@ -22,7 +22,11 @@ const en = {
 		maszKonto: 'Already have an account?',
 		zaloguj: 'Log in',
 		zamknieta: 'Creating accounts is not open yet. If you want your server listed, write to us:',
-		dane: 'We store your e-mail address, a scrambled form of your password and the IP address the account was created from. We use them only to run your account and to stop abuse.'
+		dane: 'We store your e-mail address, a scrambled form of your password and the IP address the account was created from. We use them only to run your account and to stop abuse.',
+		akceptuje: 'I accept the',
+		regulamin: 'terms of service',
+		iPolityke: 'and have read the',
+		polityka: 'privacy policy'
 	},
 	bledy: {
 		email: 'Enter a valid e-mail address.',
@@ -36,7 +40,9 @@ const en = {
 		limitRejestracji: 'Too many accounts were created from your network today. Try again tomorrow.',
 		zajete: 'The site is busy right now. Try again in a moment.',
 		obecne: 'The current password is wrong.',
-		formularz: 'The form could not be read. Go back and try again.'
+		formularz: 'The form could not be read. Go back and try again.',
+		regulamin: 'To create an account, accept the terms of service.',
+		turnstile: 'The check did not pass. Wait for the box above the button to confirm and try again.'
 	},
 	panel: {
 		tytul: 'Your servers',
@@ -145,6 +151,20 @@ const en = {
 	admin: {
 		tytul: 'Admin panel',
 		wpisy: 'Server entries',
+		flagi: 'Suspicious player numbers',
+		flagiOpis: 'Signals from the last 24 hours of measurements. Nothing happens automatically: check the server chart and decide.',
+		sprawdzone: 'Checked',
+		rodzajFlagi: {
+			ponad_max: 'More players than slots',
+			unikalni_ponad: 'More unique than online',
+			plaska: 'Flat line',
+			bez_rytmu: 'No daily cycle',
+			skok: 'Sudden jump'
+		},
+		glosy: 'Votes',
+		glosyOpis: (d: number, m: number) => `Today ${d}, last 30 days ${m}.`,
+		zerujGlosy: 'Reset all votes',
+		zerujPotwierdz: 'Yes, delete all votes of this server',
 		konta: 'Accounts',
 		dziennik: 'Recent activity',
 		wszystkie: 'all',
@@ -189,7 +209,11 @@ const pl: SlownikKonta = {
 		maszKonto: 'Masz już konto?',
 		zaloguj: 'Zaloguj się',
 		zamknieta: 'Zakładanie kont nie jest jeszcze otwarte. Jeśli chcesz dodać serwer, napisz do nas:',
-		dane: 'Przechowujemy Twój adres e-mail, hasło w postaci nieodwracalnego skrótu i adres IP, z którego konto zostało założone. Służą tylko do obsługi konta i ochrony przed nadużyciami.'
+		dane: 'Przechowujemy Twój adres e-mail, hasło w postaci nieodwracalnego skrótu i adres IP, z którego konto zostało założone. Służą tylko do obsługi konta i ochrony przed nadużyciami.',
+		akceptuje: 'Akceptuję',
+		regulamin: 'regulamin',
+		iPolityke: 'i zapoznałem się z',
+		polityka: 'polityką prywatności'
 	},
 	bledy: {
 		email: 'Podaj poprawny adres e-mail.',
@@ -203,7 +227,9 @@ const pl: SlownikKonta = {
 		limitRejestracji: 'Z Twojej sieci założono dziś zbyt wiele kont. Spróbuj jutro.',
 		zajete: 'Strona jest teraz zajęta. Spróbuj za chwilę.',
 		obecne: 'Obecne hasło jest błędne.',
-		formularz: 'Nie udało się odczytać formularza. Wróć i spróbuj ponownie.'
+		formularz: 'Nie udało się odczytać formularza. Wróć i spróbuj ponownie.',
+		regulamin: 'Aby założyć konto, zaakceptuj regulamin.',
+		turnstile: 'Sprawdzenie nie przeszło. Poczekaj, aż okienko nad przyciskiem się potwierdzi, i spróbuj jeszcze raz.'
 	},
 	panel: {
 		tytul: 'Twoje serwery',
@@ -312,6 +338,20 @@ const pl: SlownikKonta = {
 	admin: {
 		tytul: 'Panel admina',
 		wpisy: 'Wpisy serwerów',
+		flagi: 'Podejrzane liczby graczy',
+		flagiOpis: 'Sygnały z pomiarów z ostatniej doby. Nic nie dzieje się automatycznie: obejrzyj wykres serwera i zdecyduj.',
+		sprawdzone: 'Sprawdzone',
+		rodzajFlagi: {
+			ponad_max: 'Więcej graczy niż miejsc',
+			unikalni_ponad: 'Unikalnych więcej niż online',
+			plaska: 'Płaska linia',
+			bez_rytmu: 'Brak rytmu dobowego',
+			skok: 'Nagły skok'
+		},
+		glosy: 'Głosy',
+		glosyOpis: (d: number, m: number) => `Dziś ${d}, z 30 dni ${m}.`,
+		zerujGlosy: 'Wyzeruj wszystkie głosy',
+		zerujPotwierdz: 'Tak, usuń wszystkie głosy tego serwera',
 		konta: 'Konta',
 		dziennik: 'Ostatnie zdarzenia',
 		wszystkie: 'wszystkie',

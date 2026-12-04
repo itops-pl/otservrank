@@ -18,8 +18,9 @@
 # od DNS czy trasy), dopiero po zbudowaniu pełnych reguł zdejmowana. Jeśli skrypt padnie
 # w połowie (np. przy starcie systemu), poller zostaje bez wyjścia, a nie bez zapory.
 #
-# Sieć strony (172.30.12.0/24, most otsr-www): kontener strony tylko odpowiada na połączenia
-# z nginx. Żadnych nowych połączeń z tej sieci, ani do internetu, ani do hosta.
+# Sieć strony (172.30.12.0/24, most otsr-www): kontener strony odpowiada na połączenia z nginx.
+# Jedyne nowe połączenie, jakie może nawiązać: do nginx na hoście (172.30.12.1:8445), który przekazuje
+# wyłącznie zapytania weryfikacji Turnstile do challenges.cloudflare.com. Bez DNS i bez internetu.
 #
 # Użycie: otservrank-zapora [--sprawdz]   (--sprawdz: kod 0, gdy reguły są na miejscu)
 set -euo pipefail
@@ -33,6 +34,8 @@ FWD=OTSR-POLLER-FWD
 IN=OTSR-POLLER-IN
 STOP=OTSR-POLLER-STOP
 DBIN=OTSR-DB-IN
+BRAMA_WWW=172.30.12.1
+PORT_TS=8445
 
 jest_skok() { iptables -w -t mangle -C "$1" -s "$PODSIEC" -j "$2" 2>/dev/null; }
 # Pierwsza reguła łańcucha (po linii -P z polityką).
@@ -146,4 +149,11 @@ for ch in FORWARD INPUT; do
   while iptables -w -t mangle -D "$ch" -s "$PODSIEC" -j "$STOP" 2>/dev/null; do :; done
 done
 echo "Zapora pollera: ${#WLASNE[@]} adres(y) hosta, ${#DNS[@]} serwer(y) DNS, podsieć $PODSIEC."
-echo "Zapora strony: podsieć $PODSIEC_WWW bez nowych połączeń wychodzących."
+# Strona -> nginx hosta, tylko port pośrednika Turnstile. Tabela mangle: wyjątek przed końcowym DROP
+# łańcucha strony; tabela filter: zgoda przed regułami UFW (domyślnie odrzuca wejście).
+TS=(-i "$MOST_WWW" -s "$PODSIEC_WWW" -d "$BRAMA_WWW" -p tcp --dport "$PORT_TS" -m conntrack --ctstate NEW)
+iptables -w -t mangle -C "$WWW" "${TS[@]}" -j RETURN 2>/dev/null ||
+  iptables -w -t mangle -I "$WWW" 2 "${TS[@]}" -j RETURN
+iptables -w -C INPUT "${TS[@]}" -j ACCEPT 2>/dev/null ||
+  iptables -w -I INPUT 1 "${TS[@]}" -j ACCEPT
+echo "Zapora strony: podsieć $PODSIEC_WWW, nowe połączenia tylko do $BRAMA_WWW:$PORT_TS (Turnstile przez nginx)."

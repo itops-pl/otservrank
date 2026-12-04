@@ -32,6 +32,8 @@ export interface Serwer {
 	isOnline: boolean;
 	/** Dostępność z ostatnich 7 dni, 0..1. */
 	uptime7d: number | null;
+	/** Głosy z ostatnich 30 dni (odświeżane co 10 minut). */
+	votes30d: number;
 	/** Zmiana liczby graczy względem pomiaru sprzed 24 godzin. */
 	delta24h: number | null;
 	/** Miejsce w rankingu ogólnym (tylko serwery online). */

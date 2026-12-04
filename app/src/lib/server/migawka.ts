@@ -74,10 +74,17 @@ from samples
 where ok and ts between now() - interval '24 hours 30 minutes' and now() - interval '23 hours 30 minutes'
 order by server_id, ts desc`;
 
+const SQL_GLOSY = `
+select server_id::text as id, sum(votes)::int as v
+from vote_counts
+where day > (now() at time zone 'UTC')::date - 30
+group by server_id`;
+
 interface Statystyki {
 	o: number;
 	uptime: Map<number, number>;
 	dobaTemu: Map<number, number>;
+	glosy: Map<number, number>;
 }
 
 let migawka: Migawka | null = null;
@@ -106,14 +113,16 @@ function stawki(x: unknown): Record<string, number> {
 }
 
 async function odswiezStatystyki(): Promise<void> {
-	const [u, z] = await Promise.all([
+	const [u, z, g] = await Promise.all([
 		zapytaj<{ id: string; u: number }>(SQL_UPTIME),
-		zapytaj<{ id: string; v: number | null }>(SQL_ZMIANA)
+		zapytaj<{ id: string; v: number | null }>(SQL_ZMIANA),
+		zapytaj<{ id: string; v: number }>(SQL_GLOSY)
 	]);
 	statystyki = {
 		o: Date.now(),
 		uptime: new Map(u.map((r) => [Number(r.id), r.u])),
-		dobaTemu: new Map(z.filter((r) => r.v !== null).map((r) => [Number(r.id), r.v as number]))
+		dobaTemu: new Map(z.filter((r) => r.v !== null).map((r) => [Number(r.id), r.v as number])),
+		glosy: new Map(g.map((r) => [Number(r.id), r.v]))
 	};
 }
 
@@ -169,6 +178,7 @@ async function odswiez(): Promise<Migawka> {
 			lastOkAt,
 			isOnline,
 			uptime7d: st?.uptime.get(id) ?? null,
+			votes30d: st?.glosy.get(id) ?? 0,
 			delta24h: isOnline && przed !== undefined ? players - przed : null,
 			rank: null
 		};

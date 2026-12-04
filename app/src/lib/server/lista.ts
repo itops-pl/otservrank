@@ -84,6 +84,7 @@ export async function wczytajListe(url: URL, tryb: Tryb): Promise<DaneListy> {
 			if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
 			if (!a.isOnline) return (b.lastOkAt ?? 0) - (a.lastOkAt ?? 0) || a.id - b.id;
 			if (filtry.sort === 'uptime') return (b.uptime7d ?? -1) - (a.uptime7d ?? -1) || porownajGraczy(a, b);
+			if (filtry.sort === 'votes') return b.votes30d - a.votes30d || porownajGraczy(a, b);
 			return porownajGraczy(a, b);
 		});
 	}

@@ -158,6 +158,8 @@ td.k-nr { color: var(--slaby); font-size: 13px; }
 td.k-nr.top { color: var(--akcent); font-weight: 600; }
 .k-gr { width: 132px; }
 .k-up { width: 70px; text-align: right; }
+.k-gl { width: 64px; text-align: right; }
+td.k-gl { font-size: 13px; }
 td.k-up { font-size: 13px; }
 .k-kiedy { width: 96px; text-align: right; }
 td.k-kiedy { font-size: 13px; color: var(--slaby); }
@@ -229,7 +231,9 @@ h2 + .li { padding-top: 0; }
 .pill.off { color: var(--czerwony); border-color: #7a4035; }
 .adres { color: var(--mocny); }
 .glowa + .pod { margin-top: 6px; font-size: 13px; }
-.liczby { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.liczby { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.liczby.dwie { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 12px 0 16px; }
+.glos .cf-turnstile { min-height: 65px; }
 .liczba { padding: 12px 14px; }
 .liczba .et { font-size: 12px; color: var(--slaby); }
 .liczba .w { margin-top: 2px; font-size: 22px; font-weight: 600; color: #fff; }
@@ -262,6 +266,15 @@ h2 + .li { padding-top: 0; }
 .tekst h2 { margin: 24px 0 8px; font-size: 16px; font-weight: 600; color: #fff; scroll-margin-top: 16px; }
 .tekst p { margin-bottom: 10px; }
 .tekst .pod { font-size: 15px; margin: 6px 0 16px; }
+.dokument ul { margin: 0 0 10px 20px; }
+.dokument li { margin-bottom: 4px; }
+.dokument .slaby { color: #9ba2ab; font-size: 13px; }
+.dokument .firma { margin: 6px 0 10px; padding: 8px 12px; border-left: 3px solid #3f444d; }
+.dokument code { font-family: ui-monospace, monospace; font-size: 13px; }
+.tabela-tekst { width: 100%; border-collapse: collapse; margin: 6px 0 12px; font-size: 13px; line-height: 1.45; }
+.tabela-tekst th, .tabela-tekst td { border: 1px solid #353a42; padding: 6px 8px; text-align: left; vertical-align: top; }
+.tabela-tekst th { background: #22252a; color: #f2f3f5; font-weight: 600; }
+@media (max-width: 640px) { .tabela-tekst { display: block; overflow-x: auto; } }
 
 /* Konto: formularze, komunikaty, panel */
 .konto { color: #b9bec5; font-weight: 500; }
@@ -370,7 +383,7 @@ select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2p
 	.liczby { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-	.k-up, .k-exp, .k-typ, .k-kiedy { display: none; }
+	.k-up, .k-gl, .k-exp, .k-typ, .k-kiedy { display: none; }
 	.k-nr { width: 30px; }
 	.k-gr { width: 104px; }
 	.k-wer { width: 54px; }

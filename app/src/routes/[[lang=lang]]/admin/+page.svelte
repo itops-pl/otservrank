@@ -28,6 +28,37 @@
 	</div>
 {/if}
 
+{#if data.flagi.length}
+	<section class="blok">
+		<h2 class="naglowek-bloku">{a.flagi}</h2>
+		<p class="drobne">{a.flagiOpis}</p>
+		<div class="karta tabela">
+			<table>
+				<thead>
+					<tr><th>{a.kol.serwer}</th><th>{a.kol.co}</th><th>{a.kol.szczegoly}</th><th class="k-kiedy">{a.kol.kiedy}</th><th></th></tr>
+				</thead>
+				<tbody>
+					{#each data.flagi as f (f.serverId + f.kind)}
+						<tr class="r">
+							<td><a class="n" href={sciezka(lang, `/admin/server/${f.serverId}`)}>{f.name}</a> <a class="slaby" href={sciezka(lang, `/server/${f.slug}`)}>↗</a></td>
+							<td>{a.rodzajFlagi[f.kind]}</td>
+							<td class="drobne">{f.detail}</td>
+							<td class="k-kiedy num">{godzina(f.firstSeen)}</td>
+							<td>
+								<form method="post" action="?/flag">
+									<input type="hidden" name="id" value={f.serverId} />
+									<input type="hidden" name="kind" value={f.kind} />
+									<button class="guzik drugi maly" type="submit">{a.sprawdzone}</button>
+								</form>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	</section>
+{/if}
+
 <section class="blok">
 	<h2 class="naglowek-bloku">{a.wpisy}</h2>
 	<div class="zakladki">

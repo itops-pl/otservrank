@@ -39,6 +39,17 @@
 		</table>
 	</section>
 
+	<section class="karta sekcja">
+		<h2>{a.glosy}</h2>
+		<p>{a.glosyOpis(data.glosy.dzis, data.glosy.d30)}</p>
+		{#if data.glosy.d30 > 0}
+			<form class="formularz" method="post" action="?/clearvotes">
+				<label class="wybor"><input type="checkbox" name="confirm" value="1" required /> <span>{a.zerujPotwierdz}</span></label>
+				<button class="guzik grozny" type="submit">{a.zerujGlosy}</button>
+			</form>
+		{/if}
+	</section>
+
 	{#if w.status === 'pending' || w.status === 'verified'}
 		<section class="karta sekcja">
 			<h2>{a.zablokujWpis}</h2>

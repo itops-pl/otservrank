@@ -141,3 +141,45 @@ export async function dziennik(): Promise<WpisDziennika[]> {
 	);
 	return w.map((r) => ({ at: r.at.getTime(), kind: r.kind, email: r.email, serverId: r.server_id ? Number(r.server_id) : null, detail: r.detail }));
 }
+
+export const RODZAJE_FLAG = ['ponad_max', 'unikalni_ponad', 'plaska', 'bez_rytmu', 'skok'] as const;
+export type RodzajFlagi = (typeof RODZAJE_FLAG)[number];
+
+export interface Flaga {
+	serverId: number;
+	name: string;
+	slug: string;
+	kind: RodzajFlagi;
+	detail: string;
+	firstSeen: number;
+	lastSeen: number;
+}
+
+/** Podejrzane liczby graczy, jeszcze nieoznaczone przez admina jako sprawdzone (z ostatnich 2 dni). */
+export async function flagiAdmina(): Promise<Flaga[]> {
+	const w = await zapytaj<{ server_id: string; name: string; slug: string; kind: RodzajFlagi; detail: string; first_seen: Date; last_seen: Date }>(
+		`select f.server_id::text, s.name, s.slug, f.kind, f.detail, f.first_seen, f.last_seen
+		 from server_flags f join servers s on s.id = f.server_id
+		 where f.checked_at is null and f.last_seen > now() - interval '2 days'
+		 order by f.first_seen desc limit 100`
+	);
+	return w.map((r) => ({
+		serverId: Number(r.server_id),
+		name: r.name,
+		slug: r.slug,
+		kind: r.kind,
+		detail: r.detail,
+		firstSeen: r.first_seen.getTime(),
+		lastSeen: r.last_seen.getTime()
+	}));
+}
+
+export async function oznaczFlage(serverId: number, kind: string): Promise<boolean> {
+	if (!(RODZAJE_FLAG as readonly string[]).includes(kind)) return false;
+	const w = await zapytaj<{ ok: boolean }>(`select admin_flag_checked($1, $2) as ok`, [serverId, kind]);
+	return w[0]?.ok === true;
+}
+
+export async function wyzerujGlosy(serverId: number): Promise<void> {
+	await zapytaj(`select admin_votes_clear($1)`, [serverId]);
+}

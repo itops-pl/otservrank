@@ -28,7 +28,7 @@ export function sprawdzHaslo(haslo: unknown, email: string): BladHasla | null {
 export async function zalozKonto(email: string, haslo: string, ip: string | null): Promise<number | 'zajety'> {
 	const skrot = await skrotHasla(haslo);
 	const w = await zapytaj<{ id: string }>(
-		`insert into users (email, password_hash, created_ip) values ($1, $2, $3)
+		`insert into users (email, password_hash, created_ip, terms_accepted_at) values ($1, $2, $3, now())
 		 on conflict (email) do nothing returning id::text as id`,
 		[email, skrot, ipDoBazy(ip)]
 	);

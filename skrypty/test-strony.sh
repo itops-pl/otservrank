@@ -17,7 +17,7 @@ avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
 [ "$avail" -ge 900 ] || { echo "Za mało wolnej pamięci ($avail MB), test pominięty." >&2; exit 1; }
 
 sprzatanie() {
-  docker rm -f "$ID-app" "$ID-db" >/dev/null 2>&1 || true
+  docker rm -f "$ID-app" "$ID-db" "$ID-ts" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
 }
 trap sprzatanie EXIT
@@ -38,13 +38,26 @@ for f in "$KAT"/db/migrations/[0-9][0-9][0-9]_*.sql "$KAT/app/test/seed.sql"; do
   docker exec -i "$ID-db" psql -X -q -v ON_ERROR_STOP=1 -U otservrank -d otservrank < "$f"
 done
 
+# Udawany Cloudflare Turnstile (sieć testowa nie ma internetu).
+export SEKRET=test-sekret-tajny-456
+docker run -d --name "$ID-ts" --network "$NET" --memory 128m --cpus 0.5 --pids-limit 64 -u 1000:1000 \
+  --label com.docker.compose.project=otservrank --cap-drop ALL --security-opt no-new-privileges --read-only \
+  -e SEKRET -v "$KAT/app/test:/t:ro" -w /t "$NODE_IMG" node turnstile-atrapa.ts >/dev/null
+# Kilka zakresów „serwerowni” dla testu głosów.
+docker exec -i "$ID-db" psql -X -q -v ON_ERROR_STOP=1 -U otservrank -d otservrank >/dev/null <<'SQL'
+INSERT INTO ip_blocklist (net, source) VALUES ('192.0.2.0/24', 'test'), ('2001:db8:dead::/48', 'test');
+SQL
+
 export PGPASSWORD=$APP_DB_PASSWORD
+export OTSR_GLOS_SOL=$(openssl rand -hex 32)
 docker run -d --name "$ID-app" --network "$NET" --memory 256m --cpus 1 --pids-limit 128 \
   --label com.docker.compose.project=otservrank --oom-score-adj 1000 \
   --cap-drop ALL --security-opt no-new-privileges --read-only --tmpfs /tmp \
   -e PGHOST="$ID-db" -e PGPORT=5432 -e PGDATABASE=otservrank -e PGUSER=otsr_app -e PGPASSWORD \
   -e PORT=3000 -e HOST=0.0.0.0 -e ORIGIN=https://otservrank.com -e OTSR_NOINDEX=1 -e BODY_SIZE_LIMIT=64K \
-  -e ADDRESS_HEADER=x-real-ip -e OTSR_REJESTRACJA=1 \
+  -e ADDRESS_HEADER=x-real-ip -e OTSR_REJESTRACJA=1 -e OTSR_GLOS_SOL \
+  -e OTSR_TURNSTILE_SITEKEY=test-klucz-publiczny-123 -e OTSR_TURNSTILE_SECRET=$SEKRET \
+  -e OTSR_TURNSTILE_URL=http://$ID-ts:8080/siteverify \
   otservrank-app:test >/dev/null
 for _ in $(seq 1 30); do
   docker exec "$ID-app" node -e "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" 2>/dev/null && break
@@ -83,6 +96,27 @@ UPDATE verify_requests SET attempts = 5, last_attempt_at = now(), last_error = '
   WHERE server_id = (SELECT id FROM servers WHERE host = 'proba3.otservrank-test.net');
 SQL
   testuj konta-dym.ts -e FAZA=2 "${MONT[@]}" || kod=$?
+fi
+if [ "$kod" = 0 ]; then
+  testuj glosy-dym.ts || kod=$?
+fi
+# Przegląd podejrzanych liczb i sprzątanie muszą działać z prawami strony (otsr_app), tak jak
+# wołane są na produkcji; sprzątanie musi usunąć głosy starsze niż 48 godzin.
+if [ "$kod" = 0 ]; then
+  docker exec -i "$ID-db" psql -X -q -At -v ON_ERROR_STOP=1 -U otservrank -d otservrank <<'SQL' || kod=$?
+INSERT INTO votes (server_id, day, voter, at)
+  SELECT id, current_date - 3, decode(repeat('ab', 32), 'hex'), now() - interval '3 days'
+  FROM servers WHERE status = 'verified' ORDER BY id LIMIT 1;
+SET ROLE otsr_app;
+SELECT 'flagi: ' || app_detect_fakes();
+SELECT 'sprzatanie: ' || app_cleanup();
+RESET ROLE;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM votes WHERE at < now() - interval '48 hours') THEN
+    RAISE EXCEPTION 'sprzątanie nie usunęło starych głosów';
+  END IF;
+END $$;
+SQL
 fi
 if [ "$kod" != 0 ]; then
   echo "--- dziennik strony ---" >&2

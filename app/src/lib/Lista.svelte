@@ -116,6 +116,7 @@
 						</th>
 						{#if d.tryb === 'ranking'}
 							<th scope="col" class="k-up"><a href={adres({ sort: 'uptime' })} class={f.sort === 'uptime' ? 'sort' : 'n'} title={t.uptimeOpis}>{t.kol.uptime}{f.sort === 'uptime' ? ' ↓' : ''}</a></th>
+							<th scope="col" class="k-gl"><a href={adres({ sort: 'votes' })} class={f.sort === 'votes' ? 'sort' : 'n'} title={t.glosyOpis}>{t.kol.glosy}{f.sort === 'votes' ? ' ↓' : ''}</a></th>
 						{:else if d.tryb === 'nowe'}
 							<th scope="col" class="k-kiedy">{t.kol.dodany}</th>
 						{:else}
@@ -146,6 +147,7 @@
 							</td>
 							{#if d.tryb === 'ranking'}
 								<td class={['k-up', 'num', klasaUptime(s.uptime7d)]}>{procent(s.uptime7d, lang)}</td>
+								<td class="k-gl num">{s.votes30d ? liczba(s.votes30d) : '–'}</td>
 							{:else if d.tryb === 'nowe'}
 								<td class="k-kiedy num">{temu(lang, d.teraz - s.verifiedAt)}</td>
 							{:else}
@@ -156,7 +158,7 @@
 							<td class="k-wer num">{s.version ?? '–'}</td>
 						</tr>
 					{:else}
-						<tr><td colspan="7" class="pusto">{#if f.q}{t.brak.szukaj} <b>{f.q}</b>.{:else if aktywne}{t.brak.ranking}{:else}{t.brak[d.tryb]}{/if}</td></tr>
+						<tr><td colspan={d.tryb === 'ranking' ? 8 : 7} class="pusto">{#if f.q}{t.brak.szukaj} <b>{f.q}</b>.{:else if aktywne}{t.brak.ranking}{:else}{t.brak[d.tryb]}{/if}</td></tr>
 					{/each}
 				</tbody>
 			</table>

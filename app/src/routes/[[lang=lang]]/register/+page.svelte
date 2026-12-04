@@ -9,6 +9,12 @@
 	const t = $derived(slownikKonta(lang));
 </script>
 
+<svelte:head>
+	{#if data.otwarta && data.klucz}
+		<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+	{/if}
+</svelte:head>
+
 <Glowa {lang} origin={data.origin} tytul={t.rejestracja.tytul} opis={t.rejestracja.opis} sciezkaBez="/register" noindex />
 
 <div class="waski">
@@ -36,6 +42,13 @@
 				{t.pulapka}
 				<input type="text" name="website" tabindex="-1" autocomplete="off" />
 			</label>
+			<label class="wybor">
+				<input type="checkbox" name="terms" value="1" required />
+				<span>{t.rejestracja.akceptuje} <a href={sciezka(lang, '/terms')}>{t.rejestracja.regulamin}</a> {t.rejestracja.iPolityke} <a href={sciezka(lang, '/privacy')}>{t.rejestracja.polityka}</a>.</span>
+			</label>
+			{#if data.klucz}
+				<div class="cf-turnstile" data-sitekey={data.klucz} data-action="register" data-theme="dark" data-language={lang}></div>
+			{/if}
 			<button class="guzik" type="submit">{t.rejestracja.przycisk}</button>
 			<p class="drobne">{t.rejestracja.dane}</p>
 		</form>

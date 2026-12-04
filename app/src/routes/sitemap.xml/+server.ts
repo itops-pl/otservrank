@@ -18,7 +18,7 @@ export const GET: RequestHandler = async () => {
 	} catch {
 		return new Response('Service temporarily unavailable', { status: 503 });
 	}
-	const sciezki = ['/', '/new', '/soon', '/countries', '/help', ...slugi.map((s) => '/server/' + s)];
+	const sciezki = ['/', '/new', '/soon', '/countries', '/help', '/terms', '/privacy', ...slugi.map((s) => '/server/' + s)];
 	const wpis = (p: string) =>
 		(['en', 'pl'] as const)
 			.map(

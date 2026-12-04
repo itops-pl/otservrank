@@ -73,6 +73,11 @@
 		<div class="w num">{liczbaAlbo(s.peak)}</div>
 		<div class="dop">{t.serwer.rekordOpis}</div>
 	</div>
+	<div class="karta liczba">
+		<div class="et">{t.serwer.glosy}</div>
+		<div class="w num">{liczba(s.votes30d)}</div>
+		<div class="dop"><a href={sciezka(lang, sciezkaBez + '/vote')}>{t.serwer.glosuj}</a></div>
+	</div>
 </div>
 
 <div class="uklad">

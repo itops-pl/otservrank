@@ -107,6 +107,7 @@ fi
 # 3. Pełny blok serwera razem z plikami pomocniczymi (jedna zmiana, jeden test).
 zastosuj \
   "$KAT/deploy/nginx/otservrank-proxy.conf:$SN/otservrank-proxy.conf" \
+  "$KAT/deploy/nginx/otservrank-naglowki.conf:$SN/otservrank-naglowki.conf" \
   "$KAT/deploy/nginx/tryb-$TRYB.conf:$SN/otservrank-tryb.conf" \
   "$KAT/deploy/nginx/bramka-$BRAMKA.conf:$SN/otservrank-bramka.conf" \
   "$KAT/deploy/nginx/otservrank.conf:$SITE"

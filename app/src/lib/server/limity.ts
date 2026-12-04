@@ -71,3 +71,10 @@ export const LIMIT_REJESTRACJI_Z_ADRESU = 8;
 // Nowe konta w całym serwisie na godzinę.
 export const LIMIT_KONT_NA_GODZINE = Math.min(5000, Math.max(1, Number(process.env.OTSR_KONTA_NA_GODZINE) || 30));
 export const noweKonta = new Licznik(60 * MIN, 4, LIMIT_KONT_NA_GODZINE + 1);
+
+// Głosowanie: próby wysłania głosu z jednego adresu na godzinę (każda kosztuje zapytanie do Cloudflare)
+// i wszystkie próby w serwisie na minutę.
+export const probyGlosu = new Licznik(60 * MIN, 20_000, 61);
+export const LIMIT_PROB_GLOSU = 60;
+export const wszystkieGlosy = new Licznik(MIN, 4, 1201);
+export const LIMIT_GLOSOW_NA_MINUTE = 1200;

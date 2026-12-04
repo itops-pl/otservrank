@@ -1,0 +1,74 @@
+#!/bin/bash
+# Pobiera publiczne listy adresów serwerowni i VPN (X4BNet lists_vpn, licencja MIT, IPv4 i IPv6)
+# i ładuje je do tabeli ip_blocklist. Głosy z tych adresów nie są liczone. Uruchamiane raz na dobę.
+# Treść list to dane z internetu: każda linia musi być zakresem CIDR, inaczej nic nie zmieniamy.
+# Strażnik: gdy pokrycie adresów IPv4 albo liczba zakresów zmienia się o więcej niż 30% względem
+# obecnej listy, nowa lista nie jest ładowana (zmiana po stronie źródła mogłaby odciąć od głosowania
+# całych dostawców internetu). Po sprawdzeniu zmiany można ją wymusić: otservrank-listy-ip --wymus
+set -euo pipefail
+WYMUS=0
+[ "${1:-}" = "--wymus" ] && WYMUS=1
+BAZA=https://raw.githubusercontent.com/X4BNet/lists_vpn/main/output
+ZRODLA=(
+  "datacenter 4 $BAZA/datacenter/ipv4.txt"
+  "vpn 4 $BAZA/vpn/ipv4.txt"
+  "datacenter 6 $BAZA/datacenter/ipv6.txt"
+  "vpn 6 $BAZA/vpn/ipv6.txt"
+)
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+OCT='(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])'
+WZOR4="^($OCT\\.){3}$OCT/([89]|[12][0-9]|3[0-2])\$"
+# IPv6: same cyfry szesnastkowe i dwukropki, prefiks /16–/128 (dokładną poprawność sprawdza baza).
+WZOR6='^[0-9a-f:]{2,39}/(1[6-9]|[2-9][0-9]|1[01][0-9]|12[0-8])$'
+
+: > "$TMP/wszystkie"
+for z in "${ZRODLA[@]}"; do
+  set -- $z
+  nazwa=$1; rodzina=$2; url=$3; plik="$TMP/$nazwa-$rodzina"
+  curl -fsS --max-time 60 --proto '=https' --max-filesize 20000000 "$url" -o "$plik"
+  # Puste linie i komentarze pomijamy; każda inna linia musi pasować do wzoru.
+  grep -Ev '^\s*(#|$)' "$plik" | tr -d '\r' | tr 'A-F' 'a-f' > "$plik.czyste" || true
+  if [ "$rodzina" = 4 ]; then wzor=$WZOR4; min=500; else wzor=$WZOR6; min=200; fi
+  if grep -Evq "$wzor" "$plik.czyste"; then
+    echo "Lista $nazwa (IPv$rodzina) ma nieoczekiwaną treść, przerywam (stara lista zostaje)." >&2; exit 1
+  fi
+  n=$(wc -l < "$plik.czyste")
+  if [ "$n" -lt "$min" ] || [ "$n" -gt 500000 ]; then
+    echo "Podejrzana liczba zakresów na liście $nazwa (IPv$rodzina): $n" >&2; exit 1
+  fi
+  awk -v z="$nazwa" '{print $1 "\t" z}' "$plik.czyste" >> "$TMP/wszystkie"
+done
+
+# Jedna transakcja: przy jakimkolwiek błędzie (także zatrzymaniu przez strażnika) zostaje stara lista.
+{
+  echo 'BEGIN;'
+  echo 'CREATE TEMP TABLE nowe (net text, source text) ON COMMIT DROP;'
+  echo 'COPY nowe FROM STDIN;'
+  cat "$TMP/wszystkie"
+  echo '\.'
+  echo 'CREATE TEMP TABLE gotowe ON COMMIT DROP AS SELECT DISTINCT ON (n) n AS net, source FROM (SELECT network(net::inet)::cidr AS n, source FROM nowe) x ORDER BY n, source;'
+  echo "SET LOCAL otsr.wymus = '$WYMUS';"
+  cat <<'SQL'
+DO $$
+DECLARE
+  stare4 numeric; nowe4 numeric; stare_n bigint; nowe_n bigint;
+BEGIN
+  SELECT coalesce(sum(2::numeric ^ (32 - masklen(net))) FILTER (WHERE family(net) = 4), 0), count(*)
+    INTO stare4, stare_n FROM ip_blocklist;
+  SELECT coalesce(sum(2::numeric ^ (32 - masklen(net))) FILTER (WHERE family(net) = 4), 0), count(*)
+    INTO nowe4, nowe_n FROM gotowe;
+  IF current_setting('otsr.wymus') <> '1' AND stare_n > 0 AND
+     (nowe4 < stare4 * 0.7 OR nowe4 > stare4 * 1.3 OR nowe_n < stare_n * 0.7 OR nowe_n > stare_n * 1.3) THEN
+    RAISE EXCEPTION 'Lista zmieniła się o ponad 30%% (adresy IPv4 % -> %, zakresy % -> %). Sprawdź i uruchom z --wymus.',
+      stare4, nowe4, stare_n, nowe_n;
+  END IF;
+END $$;
+DELETE FROM ip_blocklist;
+INSERT INTO ip_blocklist (net, source) SELECT net, source FROM gotowe;
+COMMIT;
+SQL
+} | docker exec -i otservrank-db-1 psql -X -q -v ON_ERROR_STOP=1 -U otservrank -d otservrank
+
+ile=$(docker exec otservrank-db-1 psql -X -At -U otservrank -d otservrank -c "select count(*) filter (where family(net) = 4) || ' IPv4, ' || count(*) filter (where family(net) = 6) || ' IPv6' from ip_blocklist")
+echo "Lista adresów serwerowni i VPN: $ile zakresów."

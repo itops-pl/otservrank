@@ -62,6 +62,8 @@
 			<a href={sciezka(lang, '/help')}>{t.menu.pomoc}</a>
 			<a href="/bot">{t.stopkaBot}</a>
 			<a href={'mailto:' + KONTAKT}>{t.stopkaKontakt}</a>
+			<a href={sciezka(lang, '/terms')}>{t.stopkaRegulamin}</a>
+			<a href={sciezka(lang, '/privacy')}>{t.stopkaPrywatnosc}</a>
 		</span>
 	</div>
 </footer>

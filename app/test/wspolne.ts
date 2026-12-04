@@ -13,7 +13,9 @@ export function atrybuty(html: string): string[] {
 /** Żadnych skryptów poza danymi schema.org, żadnych stylów w treści, żadnych obsług zdarzeń. */
 export function czysty(html: string, gdzie: string) {
 	const skrypty = html.match(/<script\b[^>]*>/gi) ?? [];
-	for (const s of skrypty) assert.equal(s, '<script type="application/ld+json">', `${gdzie}: niedozwolony skrypt ${s}`);
+	// Jedyny dozwolony skrypt zewnętrzny: widżet Cloudflare Turnstile (rejestracja, głosowanie).
+	const TURNSTILE = /^<script src="https:\/\/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js" async(="")? defer(="")?>$/;
+	for (const s of skrypty) assert.ok(s === '<script type="application/ld+json">' || TURNSTILE.test(s), `${gdzie}: niedozwolony skrypt ${s}`);
 	assert.ok(!/<style\b/i.test(html), `${gdzie}: znacznik style`);
 	assert.ok(!/<(iframe|object|embed|base|form\s[^>]*action="(?![\/?]))/i.test(html), `${gdzie}: niedozwolony znacznik`);
 	const nazwy = atrybuty(html);

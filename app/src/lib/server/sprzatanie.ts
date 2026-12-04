@@ -10,6 +10,13 @@ async function sprzataj(): Promise<void> {
 	} catch (e) {
 		console.error('sprzątanie nie powiodło się:', (e as Error).message);
 	}
+	// Przegląd liczb graczy z ostatniej doby (flagi dla admina).
+	try {
+		const f = await zapytaj<{ n: number }>(`select app_detect_fakes() as n`);
+		if (f[0]?.n) console.log(`podejrzane liczby graczy: ${f[0].n} nowych flag do obejrzenia`);
+	} catch (e) {
+		console.error('przegląd liczb graczy nie powiódł się:', (e as Error).message);
+	}
 }
 
 export function uruchomSprzatanie(): void {

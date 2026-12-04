@@ -46,6 +46,8 @@ class Gosc {
 	}
 
 	wyslij(sciezka: string, pola: Pola, origin: string | null = ORIGIN) {
+		// Rejestracja: akceptacja regulaminu i token udawanego Turnstile, chyba że test podaje własne.
+		if (/^(?:\/pl)?\/register$/.test(sciezka)) pola = { terms: '1', 'cf-turnstile-response': 'dobry-register', ...pola };
 		const body = new URLSearchParams();
 		for (const [k, w] of Object.entries(pola)) for (const x of Array.isArray(w) ? w : [w]) body.append(k, x);
 		const headers: Record<string, string> = { 'content-type': 'application/x-www-form-urlencoded' };
@@ -60,7 +62,8 @@ class Gosc {
 	}
 }
 
-let nrIp = 10;
+// Fazy uruchamiają się osobno, ale aplikacja pamięta limity między nimi: każda faza ma własną pulę adresów.
+let nrIp = FAZA === '2' ? 150 : 10;
 const nowyGosc = () => new Gosc(`198.51.100.${nrIp++}`);
 
 const wpis = (nazwa: string, host: string, inne: Pola = {}): Pola => ({ name: nazwa, host, port: '7171', ...inne });

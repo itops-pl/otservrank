@@ -12,7 +12,8 @@ Globalna lista i ranking serwerów Open Tibia na otservrank.com. Projekt jest ca
 | otservrank.com (`skrypty/04`) | działa przez Cloudflare (SSL Full strict), strona „Wkrótce”, certyfikat LE do 2027-03-02 |
 | Strona (`app/`, `otservrank-app-1`) | działa: ranking, filtry, strona serwera z wykresem, EN/PL; limit 256 MB |
 | Konta i wpisy (`app/`, migracja 005) | działa: rejestracja, logowanie, dodawanie serwera z kodem w MOTD, panel właściciela i admina |
-| głosy, regulamin i polityka, płatności | kolejne etapy |
+| Głosy, regulamin, polityka (migracja 006) | działa: głos bez konta z Turnstile, kolumna „Głosy”, listy adresów serwerowni i VPN, flagi podejrzanych liczb w panelu admina |
+| płatne wyróżnienia (Stripe) | etap 6 |
 
 Decyzje i plan opisuje [docs/PLAN.md](docs/PLAN.md).
 
@@ -27,6 +28,7 @@ Decyzje i plan opisuje [docs/PLAN.md](docs/PLAN.md).
 | `sudo skrypty/05-poller.sh` | zapora, migracje, start sprawdzarki |
 | `sudo skrypty/07-strona.sh` | zapora sieci strony, migracje, budowa i start strony na 127.0.0.1:3100 |
 | `sudo skrypty/08-konta.sh ...` | rejestracja otwarta/zamknięta, nadanie admina, przypisanie wpisu do konta, link do hasła |
+| `sudo skrypty/09-glosy.sh instaluj\|turnstile\|stan` | sól głosów i dobowe listy adresów serwerowni/VPN; wpisanie kluczy Turnstile (klucz tajny bez echa) |
 
 Na co dzień: `sudo skrypty/otservrank.sh ps|logs db|...`, migracje `sudo skrypty/migracje.sh`.
 

@@ -43,8 +43,9 @@ const en = {
 	filtry: { pvp: 'Type', country: 'Country', exp: 'Exp', map: 'Map' },
 	dowolny: 'Any',
 	wyczysc: 'Clear filters',
-	kol: { serwer: 'Server', gracze: 'Players', uptime: 'Uptime', exp: 'Exp', typ: 'Type', wersja: 'Version', dodany: 'Added', start: 'Starts in' },
+	kol: { serwer: 'Server', gracze: 'Players', uptime: 'Uptime', glosy: 'Votes', exp: 'Exp', typ: 'Type', wersja: 'Version', dodany: 'Added', start: 'Starts in' },
 	uptimeOpis: 'Share of our checks answered in the last 7 days',
+	glosyOpis: 'Votes from the last 30 days. Votes do not change the ranking.',
 	sortuj: 'Sort by',
 	offline: 'offline',
 	ostatnio: 'last seen',
@@ -83,6 +84,8 @@ const en = {
 		graczeTeraz: 'Players now',
 		rekord: 'Record',
 		rekordOpis: 'reported by the server',
+		glosy: 'Votes, 30 days',
+		glosuj: 'Vote',
 		miejsce: 'Rank',
 		uptime7: 'Uptime, 7 d',
 		wykres: 'Players',
@@ -130,9 +133,36 @@ const en = {
 		botLink: 'status checker page',
 		kontakt: 'Contact'
 	},
+	glos: {
+		krotko: 'Vote',
+		tytul: (n: string) => `Vote for ${n}`,
+		opis: (n: string) => `Vote for the Open Tibia server ${n} on OTServRank.`,
+		dzis: 'Votes today',
+		d30: 'Votes, last 30 days',
+		przycisk: 'Vote',
+		dziekujemy: 'Thank you, your vote for today is counted.',
+		kolejny: (h: number) => `You can vote again after midnight UTC (in about ${h} h).`,
+		wkrotce: 'Voting opens soon.',
+		bezJs: 'Voting needs JavaScript turned on for the Cloudflare check.',
+		zasady: 'One vote per server per day from one internet connection. Votes from data centres and VPNs do not count. Votes do not change the ranking. Rules:',
+		regulamin: 'terms of service',
+		dlaWlasciciela: 'Server owner? Link for your website:',
+		bledy: {
+			turnstile: 'The check did not pass. Wait for the box above the button to confirm and try again.',
+			siec: 'Votes from data centres, VPNs and proxies are not counted. Turn off your VPN and try again.',
+			limit: 'You have reached the daily limit of votes from this connection. Try again tomorrow.',
+			pula: 'This server has already received many votes from your network today. Try again tomorrow or from another connection.',
+			limitProb: 'Too many attempts from your connection. Try again in an hour.',
+			adres: 'We could not recognise your internet address.',
+			zajete: 'Voting is temporarily unavailable. Try again in a few minutes.',
+			brak: 'This server is not on the list.'
+		}
+	},
 	stopka: 'Independent list, not affiliated with the makers of Tibia.',
 	stopkaBot: 'Status checker',
 	stopkaKontakt: 'Contact',
+	stopkaRegulamin: 'Terms',
+	stopkaPrywatnosc: 'Privacy',
 	blad: { 404: 'Page not found', inne: 'Something went wrong', powrot: 'Back to the ranking' }
 };
 
@@ -165,8 +195,9 @@ const pl: Slownik = {
 	filtry: { pvp: 'Typ', country: 'Kraj', exp: 'Exp', map: 'Mapa' },
 	dowolny: 'Dowolny',
 	wyczysc: 'Wyczyść filtry',
-	kol: { serwer: 'Serwer', gracze: 'Gracze', uptime: 'Uptime', exp: 'Exp', typ: 'Typ', wersja: 'Wersja', dodany: 'Dodany', start: 'Start za' },
+	kol: { serwer: 'Serwer', gracze: 'Gracze', uptime: 'Uptime', glosy: 'Głosy', exp: 'Exp', typ: 'Typ', wersja: 'Wersja', dodany: 'Dodany', start: 'Start za' },
 	uptimeOpis: 'Część naszych sprawdzeń z ostatnich 7 dni, na które serwer odpowiedział',
+	glosyOpis: 'Głosy z ostatnich 30 dni. Głosy nie zmieniają miejsca w rankingu.',
 	sortuj: 'Sortuj według',
 	offline: 'offline',
 	ostatnio: 'ostatnio widziany',
@@ -205,6 +236,8 @@ const pl: Slownik = {
 		graczeTeraz: 'Gracze teraz',
 		rekord: 'Rekord',
 		rekordOpis: 'podany przez serwer',
+		glosy: 'Głosy z 30 dni',
+		glosuj: 'Zagłosuj',
 		miejsce: 'Miejsce',
 		uptime7: 'Uptime, 7 d',
 		wykres: 'Gracze',
@@ -252,9 +285,36 @@ const pl: Slownik = {
 		botLink: 'strona sprawdzarki',
 		kontakt: 'Kontakt'
 	},
+	glos: {
+		krotko: 'Głosuj',
+		tytul: (n: string) => `Głosuj na ${n}`,
+		opis: (n: string) => `Oddaj głos na serwer Open Tibia ${n} w OTServRank.`,
+		dzis: 'Głosy dziś',
+		d30: 'Głosy z 30 dni',
+		przycisk: 'Oddaj głos',
+		dziekujemy: 'Dziękujemy, Twój dzisiejszy głos jest policzony.',
+		kolejny: (h: number) => `Kolejny głos po północy UTC (za około ${h} h).`,
+		wkrotce: 'Głosowanie ruszy wkrótce.',
+		bezJs: 'Do głosowania potrzebny jest włączony JavaScript (sprawdzenie Cloudflare).',
+		zasady: 'Jeden głos na serwer na dobę z jednego łącza. Głosy z serwerowni i VPN nie są liczone. Głosy nie zmieniają rankingu. Zasady:',
+		regulamin: 'regulamin',
+		dlaWlasciciela: 'Masz serwer? Link do głosowania na Twoją stronę:',
+		bledy: {
+			turnstile: 'Sprawdzenie nie przeszło. Poczekaj, aż okienko nad przyciskiem się potwierdzi, i spróbuj jeszcze raz.',
+			siec: 'Głosów z serwerowni, VPN i serwerów pośredniczących nie liczymy. Wyłącz VPN i spróbuj ponownie.',
+			limit: 'Z tego łącza oddano już dzisiejszy limit głosów. Spróbuj jutro.',
+			pula: 'Ten serwer dostał już dziś dużo głosów z Twojej sieci. Spróbuj jutro albo z innego łącza.',
+			limitProb: 'Za dużo prób z Twojego łącza. Spróbuj za godzinę.',
+			adres: 'Nie udało się rozpoznać Twojego adresu internetowego.',
+			zajete: 'Głosowanie chwilowo nie działa. Spróbuj za kilka minut.',
+			brak: 'Tego serwera nie ma na liście.'
+		}
+	},
 	stopka: 'Niezależna lista, bez związku z twórcami Tibii.',
 	stopkaBot: 'Sprawdzarka',
 	stopkaKontakt: 'Kontakt',
+	stopkaRegulamin: 'Regulamin',
+	stopkaPrywatnosc: 'Prywatność',
 	blad: { 404: 'Nie ma takiej strony', inne: 'Coś poszło nie tak', powrot: 'Wróć do rankingu' }
 };
 

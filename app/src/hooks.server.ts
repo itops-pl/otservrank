@@ -5,8 +5,8 @@ const NOINDEX = process.env.OTSR_NOINDEX === '1';
 
 // Strony konta i panelu: nigdy w pamięci podręcznej, nigdy w wyszukiwarce.
 // Rozpoznajemy je po trasie, a nie po adresie: adres może być zapisany na wiele sposobów (np. /%61ccount).
-const PRYWATNE = /^\/\[\[lang=lang\]\]\/(?:login|register|account|admin)(?:\/|$)/;
-const PRYWATNE_ADRES = /^\/(?:pl\/)?(?:login|register|account|admin)(?:\/|$)/i;
+const PRYWATNE = /^\/\[\[lang=lang\]\]\/(?:login|register|account|admin|server\/\[slug=slug\]\/vote)(?:\/|$)/;
+const PRYWATNE_ADRES = /^\/(?:pl\/)?(?:login|register|account|admin|server\/[^/]+\/vote)(?:\/|$)/i;
 
 export const init: ServerInit = () => {
 	uruchomSprzatanie();
