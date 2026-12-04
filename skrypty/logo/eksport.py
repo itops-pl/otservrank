@@ -16,7 +16,7 @@ open(f'{OUT}/znak.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" view
 # favicon: sama tarcza z wieżą, wypełnia kwadrat
 open(f'{OUT}/favicon.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">{TYT}<rect width="32" height="32" rx="6" fill="#1a1c20"/><g transform="translate(16 14.6) scale(.82)">{PROSTY}</g></svg>')
 # duża ikona na telefon: pełny herb
-IKONA = os.path.join(os.path.dirname(sys.argv[1]) if False else sys.argv[1], 'ikona-180.svg')
+IKONA = os.path.join(sys.argv[1], 'ikona-180.svg')
 open(IKONA,'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="180" height="180"><rect width="48" height="48" fill="#1a1c20"/><g transform="translate(24 23.5) scale(.92)">{H4}</g></svg>')
 import re
 m = re.search(r'viewBox="0 0 ([0-9.]+) 48"', open(f'{OUT}/logo.svg').read()); print('logo szer/wys', m.group(1), '48')
